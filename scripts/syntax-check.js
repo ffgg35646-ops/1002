@@ -52,7 +52,7 @@ if (!mapSource) {
 }
 
 const exposeBody = preload.match(/exposeInMainWorld\('sufra',\s*\{([\s\S]*?)\}\);/);
-const exposed = new Set(exposeBody ? [...exposeBody[1].matchAll(/([A-Za-z0-9_]+)\\s*:/g)].map(match => match[1]) : []);
+const exposed = new Set(exposeBody ? [...exposeBody[1].matchAll(/([A-Za-z0-9_]+)\s*:/g)].map(match => match[1]) : []);
 const used = new Set([...app.matchAll(/window\.sufra\.([A-Za-z0-9_]+)/g)].map(match => match[1]));
 for (const api of used) {
   if (!exposed.has(api)) {
