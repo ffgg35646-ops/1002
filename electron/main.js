@@ -97,7 +97,13 @@ function permissionsFor(staff, data) {
   if (!staff) return [];
   if (staff.id === 'e-admin' || staff.role === 'مدير' || staff.role === 'manager') return ['all'];
   const role = (data.roles || []).find(item => item.name === staff.role || item.id === staff.roleId);
-  const list = Array.isArray(staff.permissions) ? staff.permissions : (role && Array.isArray(role.permissions) ? role.permissions : []);
+  const defaults = {
+    'مشرف': ['dashboard','pos','kitchen','orders','tables','products','inventory','reservations','customers','accounts','purchases','materials','couriers','returns','payments','shifts','reports','expenses','captains'],
+    'كاشير': ['pos','orders','customers'],
+    'مطبخ': ['kitchen'],
+    'كابتن': ['pos','orders','tables','captains']
+  };
+  const list = Array.isArray(staff.permissions) ? staff.permissions : (role && Array.isArray(role.permissions) ? role.permissions : (defaults[staff.role] || []));
   return list.includes('all') ? ['all'] : list;
 }
 function sessionUser(event) {
@@ -335,10 +341,56 @@ ipcMain.handle('mobile:stop', async event => {
   return stopMobileServer();
 });
 
-ipcMain.handle('data:load', () => readData());
+ipcMain.handle('data:load', event => { if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً'); return readData(); });
 ipcMain.handle('data:save', (event, data) => {
-  if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً قبل حفظ البيانات');
+  const user = sessionUser(event);
+  if (!user) throw new Error('سجّل الدخول أولاً قبل حفظ البيانات');
   if (!data || typeof data !== 'object' || !Array.isArray(data.products) || !Array.isArray(data.orders)) throw new Error('بيانات غير صالحة');
+  if (!user.isManager) {
+    const previous = readData();
+    const permissionMap = {
+      settings: ['settings'],
+      categories: ['products'],
+      products: ['products','inventory','pos'],
+      combos: ['products'],
+      orders: ['orders','pos','kitchen'],
+      tables: ['tables','pos'],
+      halls: ['tables'],
+      reservations: ['reservations'],
+      customers: ['customers','pos','orders'],
+      inventory: ['inventory','pos','purchases'],
+      movements: ['inventory','pos','purchases','materials'],
+      expenses: ['expenses'],
+      employees: ['manager-only'],
+      roles: ['manager-only'],
+      captains: ['captains'],
+      suppliers: ['purchases'],
+      purchases: ['purchases'],
+      rawMaterials: ['materials','purchases'],
+      recipes: ['materials'],
+      couriers: ['couriers'],
+      returns: ['returns','orders'],
+      shifts: ['shifts'],
+      paymentMethods: ['payments','pos'],
+      wallets: ['payments','pos','purchases','expenses'],
+      walletTransactions: ['payments','pos','purchases','expenses'],
+      attendance: ['payroll'],
+      payroll: ['payroll'],
+      discounts: ['discounts'],
+      customerReceipts: ['accounts','pos'],
+      supplierPayments: ['purchases'],
+      installments: ['accounts','pos','orders'],
+      deletedRecords: ['products','customers','reservations','expenses','roles']
+    };
+    for (const [key, allowed] of Object.entries(permissionMap)) {
+      const before = previous[key] === undefined && Array.isArray(data[key]) && data[key].length === 0 ? [] : previous[key];
+      const after = data[key] === undefined && Array.isArray(before) && before.length === 0 ? [] : data[key];
+      if (JSON.stringify(before) === JSON.stringify(after)) continue;
+      if (allowed.includes('manager-only') || !allowed.some(permission => user.permissions.includes('all') || user.permissions.includes(permission))) {
+        throw new Error('لا تملك صلاحية تعديل بيانات: ' + key);
+      }
+    }
+  }
   return writeData(data);
 });
 ipcMain.handle('backup:create', event => {
