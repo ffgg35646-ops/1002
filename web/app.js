@@ -164,9 +164,9 @@
       const status=await window.sufra.mobileStatus();
       badge.className='status '+(status.running?'green':'gray');
       badge.textContent=status.running?'يعمل':'متوقف';
-      info.innerHTML=status.running
-        ? '<b>افتح هذا العنوان من الهاتف المتصل بنفس شبكة المطعم:</b>'+status.urls.map(url=>'<div dir="ltr" style="margin:8px 0"><a href="'+esc(url)+'" target="_blank" rel="noreferrer">'+esc(url)+'</a></div>').join('')+'<small>الدخول يحتاج كود الموظف وكلمة المرور. لا تشارك الرابط خارج شبكة المطعم.</small>'
-        : 'الخدمة متوقفة حاليًا. فعّل الخيار ثم اضغط حفظ وتشغيل.';
+      info.innerHTML=status.running&&status.urls.length
+        ? '<b>افتح هذا العنوان من الهاتف المتصل بنفس شبكة المطعم:</b>'+status.urls.map(url=>'<div dir="ltr" style="margin:8px 0"><a href="'+esc(url)+'" target="_blank" rel="noreferrer">'+esc(url)+'</a></div>').join('')+'<small>الدخول يحتاج كود الموظف وكلمة المرور. اسمح للخدمة على الشبكات الخاصة في جدار حماية ويندوز، ولا تشارك الرابط خارج شبكة المطعم.</small>'
+        : (status.running?'الخدمة تعمل، لكن الجهاز غير متصل بشبكة محلية بها عنوان IPv4. اتصل براوتر المطعم ثم حدّث الصفحة.':'الخدمة متوقفة حاليًا. فعّل الخيار ثم اضغط حفظ وتشغيل.');
     } catch(error) {
       badge.className='status red';badge.textContent='تعذر التحقق';
       info.textContent=error.message||'تعذر قراءة حالة خدمة الموبايل';
@@ -758,6 +758,7 @@
     const body=field('اسم الكابتن','name',captain.name)+field('رقم الهاتف','phone',captain.phone||'')+field('ملاحظات','notes',captain.notes||'')+'<div class="form-section-title full">الطاولات الثابتة</div><div class="permission-grid full">'+tableChecks+'</div><label class="check-field full"><input type="checkbox" name="active" '+(captain.active!==false?'checked':'')+'> حساب نشط</label>';
     advancedModal(captainId?'تعديل بيانات الكابتن':'إضافة كابتن جديد',body,'حفظ الكابتن',(v,form)=>{
       if(!v.name||!v.name.trim())return toast('اكتب اسم الكابتن',true),false;
+      if(state.data.captains.some(c=>c.id!==captainId&&c.name.trim().toLowerCase()===v.name.trim().toLowerCase()))return toast('يوجد كابتن بنفس الاسم',true),false;
       const tableIds=Array.from(form.querySelectorAll('input[name="captainTable"]:checked')).map(x=>x.value);
       Object.assign(captain,{name:v.name.trim(),phone:v.phone||'',notes:v.notes||'',tableIds,active:form.elements.active.checked});
       if(captainId)Object.assign(state.data.captains.find(x=>x.id===captainId),captain);
