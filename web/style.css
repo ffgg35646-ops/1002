@@ -25,3 +25,18 @@
 .mixed-payment-grid[hidden],.form-section-title[hidden]{display:none!important}
 .mixed-payment-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.7fr);gap:10px;align-items:end;padding-bottom:9px;border-bottom:1px solid var(--line)}
 .mixed-payment-row:last-child{padding-bottom:0;border:0}
+
+
+/* Local employee authentication and captain pages */
+.nav-item[hidden]{display:none!important}
+.auth-backdrop{z-index:100;background:rgba(12,25,45,.72);backdrop-filter:blur(5px)}
+.auth-modal{width:min(430px,calc(100vw - 28px));border:1px solid #e7edf5;box-shadow:0 28px 90px rgba(5,18,42,.3)}
+.auth-description{color:#7f8da2;font-size:12px;margin:0 0 18px;line-height:1.8}
+.auth-modal .field{margin-bottom:14px}
+.auth-modal .field input{height:44px;font-size:13px}
+.auth-error{min-height:20px;margin:4px 0;color:#c84d59;font-size:11px}
+.auth-hint{border:1px solid #e5edf9;background:#f5f8fe;padding:11px 12px;border-radius:9px;color:#74839a;font-size:10px;margin:8px 0 16px}
+.auth-hint b{color:#2b65ce;direction:ltr;display:inline-block}
+.auth-submit{width:100%;height:43px;font-size:12px}
+.logout-button{padding:8px 11px;font-size:10px}
+@media(max-width:600px){.logout-button{padding:7px 8px;font-size:9px}}
