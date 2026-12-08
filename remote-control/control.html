@@ -89,10 +89,10 @@ window.viewLogs=async(id,name)=>{
   }catch(error){show(error.message,true);}
 };
 window.showConfig=async id=>{
+  if(!confirm('سيتم إنشاء رمز ربط جديد وإلغاء الرمز القديم. هل تريد المتابعة؟'))return;
   try{
-    const result=await api('/api/admin/clients');
-    const client=result.clients.find(x=>x.id===id);if(!client)throw new Error('العميل غير موجود');
-    show('الرمز السري لا يمكن عرضه مرة أخرى من اللوحة. احتفظ بالرمز الذي ظهر عند إنشاء العميل، أو أنشئ رمز ربط جديدًا من إعدادات الخادم عند الحاجة.');
+    const result=await api('/api/admin/clients/'+id+'/token','POST',{});
+    show('تم إنشاء رمز ربط جديد. ضع هذا الملف داخل مجلد Sufra POS Data على جهاز العميل:\\n\\n'+JSON.stringify({serverUrl:location.origin,clientToken:result.clientToken},null,2));
   }catch(error){show(error.message,true);}
 };
 </script>
