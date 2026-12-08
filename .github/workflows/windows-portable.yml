@@ -1,7 +1,7 @@
 name: Build Sufra POS Windows Portable
 on:
   push:
-    branches: [main, manager-remote-control]
+    branches: [main, manager-remote-control, owner-control-desktop]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,12 +19,21 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Check source
         run: npm run check
-      - name: Build portable executable
+      - name: Build portable POS executable
         run: npm run dist:win
-      - name: Upload portable app
+      - name: Build portable Owner Control executable
+        run: npx electron-builder --config remote-control/electron-builder.yml --win portable --x64 --publish never
+      - name: Upload POS application
         uses: actions/upload-artifact@v4
         with:
           name: Sufra-POS-Independent-Windows-x64
           path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Owner Control application
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sufra-Owner-Control-Windows-x64
+          path: remote-control/release/*.exe
           if-no-files-found: error
           retention-days: 30
