@@ -1,17 +1,28 @@
 # Build status — Sufra POS Independent Edition
 
-- [x] Created a new independent desktop application codebase.
-- [x] Opens directly into the manager dashboard; no activation screen.
-- [x] No WhatsApp integration or online license checks in the application code.
-- [x] Local data persistence, backup, and restore.
-- [x] POS, kitchen queue, tables, products, stock, reservations, customers, expenses, staff records, and reports.
-- [x] Printable receipts and CSV sales export.
-- [x] JavaScript source checks passed.
-- [x] Windows x64 portable EXE built successfully on GitHub Actions.
-- [x] The generated EXE was downloaded from the Actions artifact and its containing ZIP passed integrity validation.
-- [ ] End-to-end run on the user's Windows computer.
+## Implemented in the current source
 
-Latest successful build: GitHub Actions run 47987109422.
-Artifact: Sufra-POS-Independent-Windows-x64 (62,257,525 bytes ZIP; 62,256,367 bytes EXE).
+- [x] Standalone Electron startup with no product-activation screen, license-server calls, or WhatsApp module.
+- [x] Local JSON persistence with backup and restore.
+- [x] POS for takeaway, dine-in, and delivery.
+- [x] Kitchen queue and order status transitions.
+- [x] Product catalog, categories, stock movements, halls, tables, and reservations.
+- [x] Combo offers with component stock consumption.
+- [x] Raw materials, recipes, recipe-based stock consumption, and cost estimates.
+- [x] Suppliers, purchase entries, supplier settlement records, wallets, and payment methods.
+- [x] Customer credit invoices and invoice-linked collection.
+- [x] Courier records, delivery assignment, and delivery tracking.
+- [x] Discount codes, shifts, cash reconciliation, returns, and invoice editing.
+- [x] Staff records, attendance, payroll entries, and role records.
+- [x] Sales report, costing report, recoverable deleted records, and CSV export.
 
-This is an independent first edition, not a byte-for-byte copy of every screen or module in the previous commercial program. It uses a local JSON data file instead of the previous application's SQLite database. The installer/EXE was built successfully, but has not yet been run on a physical Windows computer in this session.
+## Not yet verified
+
+- [ ] Latest source commit has completed the GitHub Actions Windows portable build.
+- [ ] End-to-end operation on a physical Windows 7 computer.
+- [ ] Printer, cash drawer, barcode scanner, and LAN/mobile-device compatibility tests.
+- [ ] Screen-by-screen parity against every workflow of the recovered original package.
+
+## Architecture note
+
+This is a new independent implementation. It stores data in a local JSON file rather than reusing the original application's SQLite database or protected executable. The feature list above describes implemented areas, not proof of exact one-to-one parity with the original commercial program.
