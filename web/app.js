@@ -8,7 +8,7 @@
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const fmtDate = value => value ? new Date(value).toLocaleString('ar-EG') : '—';
   const state = { page: 'dashboard', data: null, currentUser: null, category: 'all', cart: [], cartType: 'takeaway', cartTable: '', cartCaptain: '', captainTab: 'account', captainFrom: '', captainTo: '', captainShift: '', discount: 0, discountCode:'', search: '' };
-  const titles = { managerLogs: 'سجل نشاط المدير', captains: 'الكباتن وحساباتهم', dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير', paymentsReport:'تقرير المدفوعات', refundsReport:'تقرير المرتجعات' };
+  const titles = { captains: 'الكباتن وحساباتهم', dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير', paymentsReport:'تقرير المدفوعات', refundsReport:'تقرير المرتجعات' };
   const page = $('#page');
   const modalRoot = $('#modalRoot');
 
@@ -60,7 +60,7 @@
     staff:'manager-only', roles:'manager-only', settings:'settings', shifts:'shifts', purchases:'purchases',
     materials:'materials', couriers:'couriers', returns:'returns', payments:'payments',
     payroll:'payroll', discounts:'discounts', accounts:'accounts', costing:'products',
-    sales:'reports', deleted:'roles', managerLogs:'manager-only', paymentsReport:'reports', refundsReport:'reports', captains:'captains'
+    sales:'reports', deleted:'roles', paymentsReport:'reports', refundsReport:'reports', captains:'captains'
   };
   function canAccessPage(name) {
     if (!state.currentUser) return false;
@@ -145,7 +145,7 @@
   async function render() {
     if (!state.data || !state.currentUser) return;
     $('#pageTitle').textContent = titles[state.page];
-    const map = { managerLogs: renderManagerLogs, captains: renderCaptains, dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos, costing:renderCosting, deleted:renderDeleted, sales:renderSales, paymentsReport:renderPaymentsReport, refundsReport:renderRefundsReport };
+    const map = { captains: renderCaptains, dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos, costing:renderCosting, deleted:renderDeleted, sales:renderSales, paymentsReport:renderPaymentsReport, refundsReport:renderRefundsReport };
     page.innerHTML = (map[state.page] || renderDashboard)();
     bindPage();
     if (state.page === 'settings') { loadPrinterOptions(); loadMobileStatus(); }
