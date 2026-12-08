@@ -7,7 +7,7 @@
   const id = prefix => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const fmtDate = value => value ? new Date(value).toLocaleString('ar-EG') : '—';
-  const state = { page: 'dashboard', data: null, currentUser: null, category: 'all', cart: [], cartType: 'takeaway', cartTable: '', cartCaptain: '', discount: 0, discountCode:'', search: '' };
+  const state = { page: 'dashboard', data: null, currentUser: null, category: 'all', cart: [], cartType: 'takeaway', cartTable: '', cartCaptain: '', captainTab: 'account', captainFrom: '', captainTo: '', captainShift: '', discount: 0, discountCode:'', search: '' };
   const titles = { captains: 'الكباتن وحساباتهم', dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير', paymentsReport:'تقرير المدفوعات', refundsReport:'تقرير المرتجعات' };
   const page = $('#page');
   const modalRoot = $('#modalRoot');
@@ -299,6 +299,9 @@
     page.onchange = e => {
       if (e.target.id === 'cartTable') { state.cartTable = e.target.value; state.cartCaptain = state.data.captains.find(c=>c.active!==false&&(c.tableIds||[]).includes(state.cartTable))?.id || ''; render(); }
       if (e.target.id === 'cartCaptain') state.cartCaptain = e.target.value;
+      if (e.target.dataset.captainFilter === 'from') { state.captainFrom=e.target.value; render(); }
+      if (e.target.dataset.captainFilter === 'to') { state.captainTo=e.target.value; render(); }
+      if (e.target.name === 'captainShift') { state.captainShift=e.target.value; render(); }
       if (e.target.id === 'discountInput') { state.discount=Math.max(0,Number(e.target.value)||0); state.discountCode=''; render(); }
     };
     page.onsubmit = async e => {
@@ -308,6 +311,7 @@
   }
 
   async function handleClick(e) {
+    const captainTab=e.target.closest('[data-captain-tab]');if(captainTab){state.captainTab=captainTab.dataset.captainTab;render();return;}
     const cat=e.target.closest('[data-category]'); if(cat){state.category=cat.dataset.category;render();return;}
     const type=e.target.closest('[data-type]'); if(type){state.cartType=type.dataset.type;render();return;}
     const btn=e.target.closest('[data-action]'); if(!btn)return;
@@ -345,6 +349,8 @@
     if(action==='add-purchase')return purchaseForm();
     if(action==='add-material')return materialForm();
     if(action==='adjust-material')return materialAdjustmentForm(key);
+    if(action==='captain-account')return showCaptainAccount(key);
+    if(action==='captains-print')return window.sufra.print(state.data.settings.printConfig||{});
     if(action==='add-captain')return captainForm();if(action==='edit-captain')return captainForm(key);if(action==='toggle-captain'){const c=state.data.captains.find(x=>x.id===key);if(c){c.active=c.active===false;await persist('تم تحديث حالة الكابتن');render();}return;}
     if(action==='add-courier')return courierForm();
     if(action==='assign-delivery')return assignDeliveryForm(key);
@@ -520,7 +526,7 @@
     state.data.tables.forEach(t=>{if(!t.hallId)t.hallId=state.data.halls[0]?.id||'';});
     if(!state.data.paymentMethods.length)state.data.paymentMethods=[{id:'pm-cash',name:'نقدي',kind:'cash',active:true},{id:'pm-card',name:'بطاقة',kind:'card',active:true},{id:'pm-wallet',name:'محفظة',kind:'wallet',active:true}];
     if(!state.data.wallets.length)state.data.wallets=[{id:'w-cash',name:'الخزينة النقدية',kind:'cash',balance:0},{id:'w-bank',name:'البنك',kind:'bank',balance:0},{id:'w-wallet',name:'المحفظة الإلكترونية',kind:'electronic',balance:0}];
-    if(!state.data.roles.length)state.data.roles=[{id:'r-manager',name:'مدير',permissions:['all']},{id:'r-supervisor',name:'مشرف',permissions:['dashboard','pos','kitchen','orders','tables','products','inventory','reservations','customers','accounts','purchases','materials','couriers','returns','payments','shifts','reports','expenses']},{id:'r-cashier',name:'كاشير',permissions:['pos','orders','customers']},{id:'r-kitchen',name:'مطبخ',permissions:['kitchen']}];
+    if(!state.data.roles.length)state.data.roles=[{id:'r-manager',name:'مدير',permissions:['all']},{id:'r-supervisor',name:'مشرف',permissions:['dashboard','pos','kitchen','orders','tables','products','inventory','reservations','customers','accounts','purchases','materials','couriers','returns','payments','shifts','reports','expenses','captains']},{id:'r-cashier',name:'كاشير',permissions:['pos','orders','customers']},{id:'r-kitchen',name:'مطبخ',permissions:['kitchen']}];
   }
   function advOptions(list){return list.map(x=>({value:x.id,label:x.name}));}
   function advTable(headers,rows){return '<div class="table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+headers.length+'">'+empty('لا توجد بيانات مسجلة')+'</td></tr>')+'</tbody></table></div>';}
@@ -645,17 +651,75 @@
 
 
   function renderCaptains() {
-    const rows=state.data.captains.map(c=>{
-      const tableIds=c.tableIds||[];
-      const orders=state.data.orders.filter(o=>(o.type==='dinein'||o.type==='dine_in')&&tableIds.includes(o.tableId)&&o.status!=='canceled');
-      const total=orders.reduce((n,o)=>n+Number(o.total||0),0);
-      const tableNames=tableIds.map(tid=>state.data.tables.find(t=>t.id===tid)?.name||'').filter(Boolean).join('، ');
-      return '<tr><td class="strong">'+esc(c.name)+'</td><td>'+esc(c.phone||'—')+'</td><td>'+esc(tableNames||'بدون طاولات ثابتة')+'</td><td>'+orders.length+'</td><td>'+money(total)+'</td><td><span class="status '+(c.active===false?'red':'green')+'">'+(c.active===false?'غير نشط':'نشط')+'</span></td><td class="actions">'+actionButton('تعديل','edit-captain',c.id)+actionButton(c.active===false?'تنشيط':'إيقاف','toggle-captain',c.id)+'</td></tr>';
+    const from=state.captainFrom||todayISO(),to=state.captainTo||todayISO();
+    const shiftOptions=[{value:'',label:'كل الورديات'}].concat(state.data.shifts.map(x=>({value:x.id,label:(x.number?'وردية '+x.number:'وردية')+' — '+(x.employee||'')+(x.closedAt?' (مغلقة)':' (مفتوحة)')})));
+    const shiftFilter=state.captainShift||'';
+    const dineOrders=state.data.orders.filter(o=>{
+      if(o.type!=='dinein'&&o.type!=='dine_in')return false;
+      if(o.status==='canceled'||o.status==='cancelled'||o.isHeld||o.is_held)return false;
+      const day=String(o.createdAt||o.created_date||'').slice(0,10);
+      if(day&&(day<from||day>to))return false;
+      if(shiftFilter&&o.shiftId!==shiftFilter&&o.shift_id!==shiftFilter)return false;
+      return true;
     });
-    const totalOrders=state.data.orders.filter(o=>(o.type==='dinein'||o.type==='dine_in')&&o.status!=='canceled');
-    return '<div class="page-heading"><div><h1>الكباتن وحساباتهم</h1><p>تكويد الكباتن وربط الطاولات الثابتة ومراجعة حساب كل كابتن</p></div><button class="btn btn-primary" data-action="add-captain">＋ كابتن جديد</button></div>'+
-      '<div class="stats-grid three">'+stat('عدد الكباتن',state.data.captains.length,'كل الحسابات المسجلة','♙')+stat('طلبات الصالة',totalOrders.length,'الطلبات غير الملغاة','▤')+stat('إجمالي الصالة',money(totalOrders.reduce((n,o)=>n+Number(o.total||0),0)),'إجمالي الطلبات المرتبطة بالطاولات','↗')+'</div>'+
-      '<section class="panel"><div class="panel-head"><div><h3>حسابات الكباتن</h3><p>عدد الطلبات وإجماليها حسب الطاولات الثابتة</p></div></div>'+advTable(['الكابتن','الهاتف','الطاولات الثابتة','الطلبات','الإجمالي','الحالة','الإجراءات'],rows)+'</section>';
+    const by={};
+    state.data.captains.forEach(c=>{by[c.id]={c,orders:[],tables:{}};});
+    dineOrders.forEach(o=>{
+      let captain=null;
+      if(o.captainId)captain=state.data.captains.find(c=>c.id===o.captainId)||null;
+      if(!captain&&o.captainName)captain=state.data.captains.find(c=>c.name===o.captainName)||{id:'name:'+o.captainName,name:o.captainName};
+      if(!captain&&o.tableId)captain=state.data.captains.find(c=>(c.tableIds||[]).includes(o.tableId))||null;
+      const key=captain?captain.id:'unassigned';
+      if(!by[key])by[key]={c:captain||{name:'— بدون كابتن —',active:false,tableIds:[]},orders:[],tables:{}};
+      by[key].orders.push(o);
+      if(o.tableId)by[key].tables[o.tableId]=true;
+    });
+    const groups=Object.keys(by).map(key=>({key,...by[key]})).filter(x=>x.orders.length||state.data.captains.some(c=>c.id===x.key));
+    const total=dineOrders.reduce((n,o)=>n+Number(o.total||0),0);
+    const service=dineOrders.reduce((n,o)=>n+Number(o.service||0),0);
+    const totalActive=state.data.captains.filter(c=>c.active!==false).length;
+    const rows=groups.sort((a,b)=>String(a.c.name||'').localeCompare(String(b.c.name||''),'ar')).map(x=>{
+      const sum=x.orders.reduce((n,o)=>n+Number(o.total||0),0);
+      const svc=x.orders.reduce((n,o)=>n+Number(o.service||0),0);
+      const tableNames=(x.c.tableIds||[]).map(id=>state.data.tables.find(t=>t.id===id)?.name||'').filter(Boolean).join('، ');
+      const servedTables=Object.keys(x.tables).map(id=>state.data.tables.find(t=>t.id===id)?.name||'').filter(Boolean).join('، ');
+      return '<tr><td class="strong">'+esc(x.c.name)+'</td><td>'+(x.c.id&&x.c.active!==false?'<span class="status green">نشط</span>':(x.c.id?'<span class="status red">غير نشط</span>':'—'))+'</td><td>'+esc(tableNames||'بدون طاولة ثابتة')+'</td><td>'+esc(servedTables||'—')+'</td><td>'+x.orders.length+'</td><td><b>'+money(sum)+'</b></td><td>'+money(svc)+'</td><td>'+(x.orders.length?money(sum/x.orders.length):'—')+'</td><td>'+actionButton('عرض الحساب','captain-account',x.key)+'</td></tr>';
+    });
+    const manageRows=state.data.captains.map(c=>{
+      const assigned=(c.tableIds||[]).map(id=>state.data.tables.find(t=>t.id===id)?.name||'').filter(Boolean).join('، ');
+      return '<tr><td class="strong">'+esc(c.name)+'</td><td>'+esc(c.phone||'—')+'</td><td>'+esc(assigned||'بدون طاولات ثابتة')+'</td><td>'+(c.active===false?'<span class="status red">غير نشط</span>':'<span class="status green">نشط</span>')+'</td><td class="actions">'+actionButton('تعديل','edit-captain',c.id)+actionButton(c.active===false?'تنشيط':'إيقاف','toggle-captain',c.id)+'</td></tr>';
+    });
+    const accountTab=state.captainTab!=='manage';
+    return '<div class="page-heading"><div><h1>الكباتن وحساب الكابتن</h1><p>حساب الطلبات والطاولات والخدمة لكل كابتن على حدة</p></div><div class="heading-actions"><button class="btn btn-outline" data-action="captains-print">طباعة التقرير</button><button class="btn btn-primary" data-action="add-captain">＋ كابتن جديد</button></div></div>'+
+      '<div class="captain-tabs"><button class="btn '+(accountTab?'btn-primary':'btn-outline')+'" data-captain-tab="account">حساب الكابتن</button><button class="btn '+(!accountTab?'btn-primary':'btn-outline')+'" data-captain-tab="manage">تكويد الكباتن</button></div>'+
+      (accountTab?
+      '<section class="panel"><div class="captain-filters"><label class="field"><span>من</span><input type="date" data-captain-filter="from" value="'+esc(from)+'"></label><label class="field"><span>إلى</span><input type="date" data-captain-filter="to" value="'+esc(to)+'"></label>'+selectField('الوردية','captainShift',shiftOptions,shiftFilter)+'</div><div class="stats-grid three">'+stat('طلبات الصالة',dineOrders.length,'خلال الفترة المختارة','▤')+stat('إجمالي الصالة',money(total),'إجمالي الطلبات','↗')+stat('الكباتن النشطون',totalActive,'من أصل '+state.data.captains.length,'♙')+'</div><div class="table-wrap">'+advTable(['الكابتن','الحالة','الطاولات الثابتة','طاولات خدمها','عدد الطلبات','الإجمالي','الخدمة','متوسط الطلب','الحساب'],rows)+'</div></section>'
+      :
+      '<section class="panel"><div class="panel-head"><div><h3>تكويد الكباتن</h3><p>الكابتن منفصل عن حساب موظف الكاشير، والطاولة الثابتة لا تتكرر بين كابتنين</p></div><button class="btn btn-primary" data-action="add-captain">＋ كابتن جديد</button></div>'+advTable(['الاسم','الهاتف','الطاولات الثابتة','الحالة','الإجراءات'],manageRows)+'</section>')+
+      '<div class="captain-print-meta">الفترة: '+esc(from)+' إلى '+esc(to)+' · الخدمة: '+money(service)+'</div>';
+  }
+  function showCaptainAccount(captainKey) {
+    const from=state.captainFrom||todayISO(),to=state.captainTo||todayISO();
+    const captain=state.data.captains.find(c=>c.id===captainKey);
+    const name=captain?captain.name:'— بدون كابتن —';
+    const rows=state.data.orders.filter(o=>{
+      if(o.type!=='dinein'&&o.type!=='dine_in')return false;
+      if(o.status==='canceled'||o.status==='cancelled'||o.isHeld||o.is_held)return false;
+      const day=String(o.createdAt||o.created_date||'').slice(0,10);
+      if(day&&(day<from||day>to))return false;
+      if(state.captainShift&&o.shiftId!==state.captainShift&&o.shift_id!==state.captainShift)return false;
+      const assigned=captain?((o.captainId===captain.id)||(o.captainName===captain.name)||(!o.captainId&&!o.captainName&&(captain.tableIds||[]).includes(o.tableId))):(!o.captainId&&!o.captainName&&!state.data.captains.some(c=>(c.tableIds||[]).includes(o.tableId)));
+      return assigned;
+    }).sort((a,b)=>String(a.createdAt||a.created_date||'').localeCompare(String(b.createdAt||b.created_date||'')));
+    const total=rows.reduce((n,o)=>n+Number(o.total||0),0);
+    const svc=rows.reduce((n,o)=>n+Number(o.service||0),0);
+    const detailRows=rows.map(o=>'<tr><td>'+esc(o.number||o.invoice_number||'—')+'</td><td>'+esc(state.data.tables.find(t=>t.id===o.tableId)?.name||'—')+'</td><td>'+fmtDate(o.createdAt||o.created_date)+'</td><td>'+esc(orderStatusText(o.status))+'</td><td>'+money(o.total)+'</td></tr>');
+    const body='<div class="captain-detail-head"><div><span>الكابتن</span><b>'+esc(name)+'</b></div><div><span>الفترة</span><b>'+esc(from+' → '+to)+'</b></div><div><span>عدد الطلبات</span><b>'+rows.length+'</b></div><div><span>الإجمالي</span><b>'+money(total)+'</b></div><div><span>الخدمة</span><b>'+money(svc)+'</b></div></div>'+advTable(['الفاتورة','الطاولة','الوقت','الحالة','الإجمالي'],detailRows);
+    modal('حساب الكابتن — '+name,body,'<button class="btn btn-outline" data-close-modal>إغلاق</button><button class="btn btn-primary" id="printCaptainAccount">طباعة حساب الكابتن</button>');
+    $('#printCaptainAccount').onclick=()=>window.sufra.print(state.data.settings.printConfig||{});
+  }
+  function orderStatusText(status) {
+    return ({new:'جديد',preparing:'قيد التجهيز',ready:'جاهز',served:'تم التسليم',canceled:'ملغي',cancelled:'ملغي',delivered:'مدفوع'})[status]||status||'—';
   }
   function captainForm(captainId) {
     const captain=state.data.captains.find(x=>x.id===captainId)||{name:'',phone:'',notes:'',active:true,tableIds:[]};
