@@ -13,6 +13,10 @@
 - [x] Customer credit invoices and invoice-linked collection.
 - [x] Courier records, delivery assignment, and delivery tracking.
 - [x] Discount codes, shifts, cash reconciliation, returns, and invoice editing.
+- [x] Employee code/password login, salted password hashes, active role-based navigation, and main-process checks for protected data edits.
+- [x] Captain coding with exclusive fixed-table assignment, dine-in order attribution, date/shift reports, service totals, averages, detail view, and printing.
+- [x] Optional same-Wi-Fi mobile order/kitchen page with employee authentication, short-lived tokens, login throttling, and live order-state updates to desktop.
+- [x] Printer discovery and invoice print settings for selected printer, copies, paper size, and optional silent printing.
 - [x] Staff records, attendance, payroll entries, and role records.
 - [x] Sales report, costing report, recoverable deleted records, and CSV export.
 
@@ -20,7 +24,8 @@
 
 - [ ] Latest source commit has completed the GitHub Actions Windows portable build.
 - [ ] End-to-end operation on a physical Windows 7 computer.
-- [ ] Printer, cash drawer, barcode scanner, and LAN/mobile-device compatibility tests.
+- [ ] Physical tests for receipt/thermal printers, cash drawer, barcode scanner, and phone access on the target restaurant router.
+- [ ] Mobile currently includes order/kitchen monitoring only; remaining mobile screens from the original package are not ported.
 - [ ] Screen-by-screen parity against every workflow of the recovered original package.
 
 ## Architecture note
