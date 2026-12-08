@@ -307,7 +307,7 @@
     };
     page.onsubmit = async e => {
       e.preventDefault(); const form=e.target; const values=Object.fromEntries(new FormData(form).entries());
-      if(form.id==='settingsForm'){Object.assign(state.data.settings,values,{taxRate:Number(values.taxRate||0),serviceRate:Number(values.serviceRate||0),allowNegativeStock:form.elements.allowNegativeStock.checked});await persist('تم حفظ إعدادات المطعم');render();}else if(form.id==='printerSettingsForm'){state.data.settings.printConfig={printerName:values.printerName||'',copies:Math.max(1,Math.min(10,Number(values.copies)||1)),paperSize:values.paperSize||'A4',silentPrint:form.elements.silentPrint.checked};await persist('تم حفظ إعدادات الطباعة');render();}else if(form.id==='mobileSettingsForm'){const port=Math.trunc(Number(values.mobilePort)||17777);if(port<1024||port>65535)return toast('رقم المنفذ يجب أن يكون بين 1024 و65535',true);state.data.settings.mobilePort=port;state.data.settings.mobileEnabled=form.elements.mobileEnabled.checked;await persist('تم حفظ إعدادات الموبايل');try{if(state.data.settings.mobileEnabled){const result=await window.sufra.startMobile(port);toast('تم تشغيل خدمة الموبايل');if(result.urls.length)toast('عنوان الهاتف: '+result.urls[0]+'/mobile');}else await window.sufra.stopMobile();render();}catch(error){state.data.settings.mobileEnabled=false;await persist('تم حفظ الإعدادات مع إيقاف خدمة الموبايل');toast('تعذر تشغيل الخدمة: '+error.message,true);render();}}
+      if(form.id==='settingsForm'){Object.assign(state.data.settings,values,{taxRate:Number(values.taxRate||0),serviceRate:Number(values.serviceRate||0),allowNegativeStock:form.elements.allowNegativeStock.checked});await persist('تم حفظ إعدادات المطعم');render();}else if(form.id==='printerSettingsForm'){state.data.settings.printConfig={printerName:values.printerName||'',copies:Math.max(1,Math.min(10,Number(values.copies)||1)),paperSize:values.paperSize||'80mm',silentPrint:form.elements.silentPrint.checked};await persist('تم حفظ إعدادات الطباعة');render();}else if(form.id==='mobileSettingsForm'){const port=Math.trunc(Number(values.mobilePort)||17777);if(port<1024||port>65535)return toast('رقم المنفذ يجب أن يكون بين 1024 و65535',true);state.data.settings.mobilePort=port;state.data.settings.mobileEnabled=form.elements.mobileEnabled.checked;await persist('تم حفظ إعدادات الموبايل');try{if(state.data.settings.mobileEnabled){const result=await window.sufra.startMobile(port);toast('تم تشغيل خدمة الموبايل');if(result.urls.length)toast('عنوان الهاتف: '+result.urls[0]+'/mobile');}else await window.sufra.stopMobile();render();}catch(error){state.data.settings.mobileEnabled=false;await persist('تم حفظ الإعدادات مع إيقاف خدمة الموبايل');toast('تعذر تشغيل الخدمة: '+error.message,true);render();}}
     };
   }
 
@@ -351,7 +351,7 @@
     if(action==='add-material')return materialForm();
     if(action==='adjust-material')return materialAdjustmentForm(key);
     if(action==='captain-account')return showCaptainAccount(key);
-    if(action==='captains-print')return window.sufra.print({...state.data.settings.printConfig||{},html:printDocument('حساب الكباتن',$('#page').innerHTML)});
+    if(action==='captains-print')return window.sufra.print({...state.data.settings.printConfig||{},paperSize:'A4',html:printDocument('حساب الكباتن',$('#page').innerHTML)});
     if(action==='add-captain')return captainForm();if(action==='edit-captain')return captainForm(key);if(action==='toggle-captain'){const c=state.data.captains.find(x=>x.id===key);if(c){c.active=c.active===false;await persist('تم تحديث حالة الكابتن');render();}return;}
     if(action==='add-courier')return courierForm();
     if(action==='assign-delivery')return assignDeliveryForm(key);
@@ -773,7 +773,7 @@
     const detailRows=rows.map(o=>'<tr><td>'+esc(o.number||o.invoice_number||'—')+'</td><td>'+esc(state.data.tables.find(t=>t.id===o.tableId)?.name||'—')+'</td><td>'+fmtDate(o.createdAt||o.created_date)+'</td><td>'+esc(orderStatusText(o.status))+'</td><td>'+money(o.total)+'</td></tr>');
     const body='<div class="captain-detail-head"><div><span>الكابتن</span><b>'+esc(name)+'</b></div><div><span>الفترة</span><b>'+esc(from+' → '+to)+'</b></div><div><span>عدد الطلبات</span><b>'+rows.length+'</b></div><div><span>الإجمالي</span><b>'+money(total)+'</b></div><div><span>الخدمة</span><b>'+money(svc)+'</b></div></div>'+advTable(['الفاتورة','الطاولة','الوقت','الحالة','الإجمالي'],detailRows);
     modal('حساب الكابتن — '+name,body,'<button class="btn btn-outline" data-close-modal>إغلاق</button><button class="btn btn-primary" id="printCaptainAccount">طباعة حساب الكابتن</button>');
-    $('#printCaptainAccount').onclick=()=>window.sufra.print({...state.data.settings.printConfig||{},html:printDocument('حساب الكابتن — '+name,body)});
+    $('#printCaptainAccount').onclick=()=>window.sufra.print({...state.data.settings.printConfig||{},paperSize:'A4',html:printDocument('حساب الكابتن — '+name,body)});
   }
   function orderStatusText(status) {
     return ({new:'جديد',preparing:'قيد التجهيز',ready:'جاهز',served:'تم التسليم',canceled:'ملغي',cancelled:'ملغي',delivered:'مدفوع'})[status]||status||'—';
