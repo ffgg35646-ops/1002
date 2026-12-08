@@ -207,17 +207,19 @@ async function syncRemoteControl() {
       manager,
       logs
     });
-    const managerChanged = applyRemoteManager(data, result.manager);
-    const previousRevision = Number(data.remoteManagerRevision || 0);
-    data.remoteManagerRevision = Math.max(0, Math.trunc(Number(result.managerRevision || previousRevision)));
+    const latestData = readData();
+    if (!Array.isArray(latestData.auditLog)) latestData.auditLog = [];
+    const managerChanged = applyRemoteManager(latestData, result.manager);
+    const previousRevision = Number(latestData.remoteManagerRevision || 0);
+    latestData.remoteManagerRevision = Math.max(0, Math.trunc(Number(result.managerRevision || previousRevision)));
     const accepted = new Set(Array.isArray(result.acceptedLogIds) ? result.acceptedLogIds : []);
     let logsChanged = false;
-    for (const item of data.auditLog) {
+    for (const item of latestData.auditLog) {
       if (accepted.has(item.id) && !item.remoteSynced) { item.remoteSynced = true; logsChanged = true; }
     }
-    if (managerChanged || previousRevision !== data.remoteManagerRevision || logsChanged) writeData(data);
+    if (managerChanged || previousRevision !== latestData.remoteManagerRevision || logsChanged) writeData(latestData);
     if (managerChanged) {
-      const primary = data.employees.find(item => item.id === 'e-admin');
+      const primary = latestData.employees.find(item => item.id === 'e-admin');
       for (const [webContentsId, staffId] of sessions.entries()) if (staffId === 'e-admin') sessions.delete(webContentsId);
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('remote:manager-updated', { active: !!(primary && primary.active !== false), name: primary && primary.name || 'المدير' });
@@ -473,8 +475,15 @@ ipcMain.handle('auth:login', (event, credentials) => {
   const lockedUntil = failedLogins.get(event.sender.id) || 0;
   if (lockedUntil > Date.now()) throw new Error('محاولات الدخول كثيرة؛ انتظر دقيقة ثم حاول مرة أخرى');
   const data = readData();
+  const requestedRole = String(credentials && credentials.role || '').trim().toLowerCase();
   const staff = (data.employees || []).find(item => {
     if (item.active === false) return false;
+    const role = String(item.role || '').trim().toLowerCase();
+    const roleMatches = !requestedRole ||
+      (requestedRole === 'manager' && (item.id === 'e-admin' || ['manager', 'مدير'].includes(role))) ||
+      (requestedRole === 'cashier' && ['cashier', 'كاشير'].includes(role)) ||
+      (requestedRole === 'waiter' && ['waiter', 'ويتر', 'نادل', 'كابتن', 'captain'].includes(role));
+    if (!roleMatches) return false;
     const aliases = [item.code, item.login, item.username].filter(Boolean).map(value => String(value).trim().toLowerCase());
     return aliases.includes(code);
   });
@@ -489,6 +498,7 @@ ipcMain.handle('auth:login', (event, credentials) => {
   return sessionUser(event);
 });
 ipcMain.handle('auth:logout', event => { sessions.delete(event.sender.id); return { ok: true }; });
+ipcMain.handle('app:quit', () => { app.quit(); return { ok: true }; });
 
 ipcMain.handle('mobile:status', event => {
   if (!canManageMobile(sessionUser(event))) throw new Error('إعداد الدخول من الموبايل للمدير فقط');
