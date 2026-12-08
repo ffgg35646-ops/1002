@@ -176,7 +176,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 201, { client: adminClientView(client), clientToken: token });
       }
 
-      const tokenMatch = url.pathname.match(/^\\/api\\/admin\\/clients\\/([a-f0-9]+)\\/token$/i);
+      const tokenMatch = url.pathname.match(/^\/api\/admin\/clients\/([a-f0-9]+)\/token$/i);
       if (req.method === 'POST' && tokenMatch) {
         const client = findClient(data, tokenMatch[1]);
         if (!client) return json(res, 404, { error: 'العميل غير موجود' });
