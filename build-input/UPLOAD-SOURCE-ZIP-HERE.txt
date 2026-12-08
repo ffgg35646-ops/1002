@@ -1,1 +1,0 @@
-Upload the file Sufra-POS-Complete-No-License-No-WhatsApp-Source.zip into this folder, keeping the exact filename. Then run the Build recovered Sufra POS Windows x64 workflow from the Actions tab.
