@@ -114,20 +114,33 @@ function routePath(req) {
   return (Array.isArray(value) ? value.join('/') : String(value || '')).replace(/^\/+|\/+$/g, '');
 }
 
+function managerAlgorithm(value) {
+  if (value && value.passwordAlgorithm === 'bcrypt') return 'bcrypt';
+  if (value && value.passwordSalt) return 'scrypt';
+  if (value && /^\$2[aby]\$\d\d\$/.test(String(value.passwordHash || ''))) return 'bcrypt';
+  return 'scrypt';
+}
+
 function sanitizeManager(value) {
   if (!value || typeof value !== 'object') throw new Error('Manager account is missing.');
+  const algorithm = managerAlgorithm(value);
   const manager = {
     id: 'e-admin',
     name: String(value.name || '').trim().slice(0, 120),
     code: String(value.code || '').trim().slice(0, 80),
     role: 'مدير',
     active: value.active !== false,
+    passwordAlgorithm: algorithm,
+    passwordSalt: String(value.passwordSalt || ''),
     passwordHash: String(value.passwordHash || '')
   };
   if (!manager.name || !manager.code) throw new Error('Manager name and login code are required.');
-  if (!/^\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}$/.test(manager.passwordHash)) {
-    throw new Error('The manager password must be a bcrypt hash from the POS application.');
+  const validBcrypt = /^\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}$/.test(manager.passwordHash);
+  const validScrypt = /^[a-f0-9]{128}$/i.test(manager.passwordHash) && /^[a-f0-9]{32}$/i.test(manager.passwordSalt);
+  if ((algorithm === 'bcrypt' && !validBcrypt) || (algorithm === 'scrypt' && !validScrypt)) {
+    throw new Error('The manager password hash does not match the POS application.');
   }
+  if (algorithm === 'bcrypt') delete manager.passwordSalt;
   return manager;
 }
 
@@ -136,6 +149,8 @@ function sameManager(a, b) {
     a.name === b.name &&
     a.code === b.code &&
     a.active === b.active &&
+    managerAlgorithm(a) === managerAlgorithm(b) &&
+    (managerAlgorithm(a) === 'bcrypt' || a.passwordSalt === b.passwordSalt) &&
     a.passwordHash === b.passwordHash;
 }
 
@@ -229,14 +244,23 @@ async function handleAdmin(req, res, route, collection) {
     const code = String(body.code || '').trim().slice(0, 80);
     const active = body.active !== false;
     if (!name || !code) return json(res, 400, { error: 'اسم المدير وكود الدخول مطلوبان' });
+    if (!client.manager) return json(res, 409, { error: 'شغّل برنامج الكاشير وضع ملف الربط أولًا حتى يسجل حساب المدير.' });
 
-    let passwordHash = client.manager && client.manager.passwordHash;
+    const algorithm = managerAlgorithm(client.manager);
+    let passwordSalt = client.manager.passwordSalt || '';
+    let passwordHash = client.manager.passwordHash || '';
     if (body.password) {
       const password = String(body.password);
       if (password.length < 4 || password.length > 128) return json(res, 400, { error: 'كلمة المرور يجب أن تكون من 4 إلى 128 حرفًا' });
-      passwordHash = bcrypt.hashSync(password, 10);
+      if (algorithm === 'bcrypt') {
+        passwordHash = bcrypt.hashSync(password, 10);
+        passwordSalt = '';
+      } else {
+        passwordSalt = crypto.randomBytes(16).toString('hex');
+        passwordHash = crypto.scryptSync(password, passwordSalt, 64).toString('hex');
+      }
     }
-    if (!passwordHash) return json(res, 400, { error: 'أدخل كلمة مرور المدير لأول مرة' });
+    if (!passwordHash || (algorithm === 'scrypt' && !passwordSalt)) return json(res, 400, { error: 'تعذر تحديد طريقة كلمة مرور برنامج العميل' });
 
     const revision = Number(client.managerRevision || 0);
     const nextRevision = revision + 1;
@@ -253,7 +277,7 @@ async function handleAdmin(req, res, route, collection) {
       { id: client.id, managerRevision: revision },
       {
         $set: {
-          manager: { id: 'e-admin', name, code, role: 'مدير', active, passwordHash }
+          manager: { id: 'e-admin', name, code, role: 'مدير', active, passwordAlgorithm: algorithm, ...(algorithm === 'scrypt' ? { passwordSalt } : {}), passwordHash }
         },
         $inc: { managerRevision: 1 },
         $push: { logs: { $each: [log], $slice: -2000 } }
