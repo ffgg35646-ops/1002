@@ -74,8 +74,22 @@ function readData() {
   }
 }
 
+function secureEmployeeCredentials(data) {
+  if (!data || !Array.isArray(data.employees)) return;
+  for (const employee of data.employees) {
+    const legacyPassword = typeof employee.pin === 'string' ? employee.pin : (typeof employee.password === 'string' ? employee.password : '');
+    if (legacyPassword && !(employee.passwordHash && employee.passwordSalt)) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      employee.passwordSalt = salt;
+      employee.passwordHash = crypto.scryptSync(legacyPassword, salt, 64).toString('hex');
+      delete employee.pin;
+      delete employee.password;
+    }
+  }
+}
 function writeData(data) {
   ensurePathOnly();
+  secureEmployeeCredentials(data);
   data.updatedAt = new Date().toISOString();
   const temp = dataFile + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(data, null, 2), 'utf8');
@@ -387,6 +401,7 @@ ipcMain.handle('data:save', (event, data) => {
       const before = previous[key] === undefined && Array.isArray(data[key]) && data[key].length === 0 ? [] : previous[key];
       const after = data[key] === undefined && Array.isArray(before) && before.length === 0 ? [] : data[key];
       if (JSON.stringify(before) === JSON.stringify(after)) continue;
+      if (key === 'halls' && previous.halls === undefined && JSON.stringify(after) === JSON.stringify([{ id: 'hall-main', name: 'الصالة الرئيسية' }])) continue;
       if (key === 'roles' && previous.roles === undefined) {
         const bootstrapRoles = [
           { id: 'r-manager', name: 'مدير', permissions: ['all'] },
