@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#10213f">
+<title>سفرة POS | موبايل</title>
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;color:#1d2d48;background:#f3f6fb}*{box-sizing:border-box}body{margin:0}.head{background:#10213f;color:#fff;padding:20px 16px 25px}.head h1{margin:0;font-size:21px}.head p{color:#c6d2e4;font-size:12px;margin:8px 0 0}.wrap{max-width:850px;margin:auto;padding:16px}.panel{background:#fff;border:1px solid #e7edf5;border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:0 6px 20px #10213f0a}.field{display:block;margin:12px 0}.field span{display:block;font-size:12px;font-weight:bold;color:#52637c;margin-bottom:6px}.field input{width:100%;height:45px;border:1px solid #dbe3ef;border-radius:9px;padding:10px;font-size:15px;direction:ltr}.btn{border:0;background:#2467e8;color:#fff;border-radius:9px;padding:11px 14px;font-weight:bold;font-size:13px}.btn.secondary{background:#edf2fa;color:#38506f}.btn.danger{background:#fff0f1;color:#b84450}.btn:disabled{opacity:.5}.login{max-width:420px;margin:28px auto}.error{color:#bd3949;font-size:12px;min-height:20px}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}.stat{background:#edf3ff;border-radius:10px;padding:11px;text-align:center}.stat b{display:block;font-size:20px;color:#205fcf}.stat span{font-size:10px;color:#6c7f9b}.order{border:1px solid #e5ebf3;border-radius:12px;padding:14px;margin:10px 0}.order-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.order-title{font-weight:bold}.order-sub{font-size:11px;color:#7e8da3;margin:5px 0 10px}.tag{font-size:10px;border-radius:20px;padding:5px 9px;background:#eaf1ff;color:#285fbe}.tag.orange{background:#fff3e2;color:#a56c18}.tag.green{background:#e7f7ef;color:#16845d}.items{font-size:12px;color:#4d5f78;line-height:1.9;border-top:1px solid #eef1f6;padding-top:8px}.actions{display:flex;gap:8px;margin-top:12px}.actions .btn{flex:1}.muted{color:#7d8da4;font-size:12px;text-align:center;padding:22px 5px}.hidden{display:none!important}@media(min-width:650px){.orders{display:grid;grid-template-columns:1fr 1fr;gap:10px}.order{margin:0}}
+</style>
+</head>
+<body>
+<header class="head"><div class="wrap"><h1>سفرة POS</h1><p>متابعة الطلبات والمطبخ من الموبايل على شبكة المطعم</p></div></header>
+<main class="wrap">
+<section class="panel login" id="loginPanel">
+<h2 style="font-size:17px;margin:0 0 8px">تسجيل دخول الموظف</h2>
+<p style="font-size:12px;color:#8492a7;line-height:1.8">استخدم نفس كود الدخول وكلمة المرور المسجلين في برنامج الكاشير.</p>
+<form id="loginForm">
+<label class="field"><span>كود الدخول</span><input name="code" autocomplete="username" required></label>
+<label class="field"><span>كلمة المرور</span><input name="password" type="password" autocomplete="current-password" required></label>
+<div class="error" id="loginError"></div><button class="btn" style="width:100%">دخول</button>
+</form>
+</section>
+<section id="appPanel" class="hidden">
+<div class="panel toolbar"><div><b id="staffName">الموظف</b><div class="order-sub">وضع الموبايل — نفس بيانات برنامج الكاشير</div></div><div class="actions" style="margin:0"><button class="btn secondary" id="refreshBtn">تحديث</button><button class="btn danger" id="logoutBtn">خروج</button></div></div>
+<div class="stats">
+<div class="stat"><b id="newCount">0</b><span>طلبات جديدة</span></div>
+<div class="stat"><b id="prepCount">0</b><span>قيد التجهيز</span></div>
+<div class="stat"><b id="readyCount">0</b><span>جاهزة</span></div>
+</div>
+<div class="orders" id="orders"><div class="muted">جارٍ تحميل الطلبات…</div></div>
+<div class="error" id="appError"></div>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+var token='', user=null, orders=[];
+var $=function(id){return document.getElementById(id)};
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+async function api(path,method,body){
+  var headers={'Content-Type':'application/json'};
+  if(token)headers.Authorization='Bearer '+token;
+  var response=await fetch(path,{method:method||'GET',headers:headers,body:body?JSON.stringify(body):undefined});
+  var data=await response.json().catch(function(){return {}});
+  if(!response.ok)throw new Error(data.message||'تعذر تنفيذ الطلب');
+  return data;
+}
+function statusName(value){return ({new:'جديد',preparing:'قيد التجهيز',ready:'جاهز',served:'تم التسليم',canceled:'ملغي'})[value]||value}
+function renderOrders(){
+  $('newCount').textContent=orders.filter(function(o){return o.status==='new'}).length;
+  $('prepCount').textContent=orders.filter(function(o){return o.status==='preparing'}).length;
+  $('readyCount').textContent=orders.filter(function(o){return o.status==='ready'}).length;
+  if(!orders.length){$('orders').innerHTML='<div class="muted">لا توجد طلبات مفتوحة حاليًا</div>';return}
+  $('orders').innerHTML=orders.map(function(o){
+    var tag=o.status==='ready'?'green':(o.status==='preparing'?'orange':'');
+    var next=o.status==='new'?'preparing':(o.status==='preparing'?'ready':(o.status==='ready'?'served':''));
+    var label=o.status==='new'?'بدء التجهيز':(o.status==='preparing'?'تحديد جاهز':(o.status==='ready'?'تأكيد التسليم':''));
+    return '<article class="order"><div class="order-head"><span class="order-title">طلب #'+esc(o.number)+'</span><span class="tag '+tag+'">'+esc(statusName(o.status))+'</span></div><div class="order-sub">'+esc(o.typeName||'طلب')+' · '+esc(o.createdAt||'')+' · '+esc(o.totalText||'')+'</div><div class="items">'+(o.items||[]).map(function(x){return '<div>'+esc(x.name)+' × '+esc(x.qty)+'</div>'}).join('')+'</div>'+(next?'<div class="actions"><button class="btn" data-order="'+esc(o.id)+'" data-status="'+next+'">'+label+'</button></div>':'')+'</article>';
+  }).join('');
+}
+async function refresh(){
+  try{var data=await api('/api/orders');orders=data.orders||[];renderOrders();$('appError').textContent='';}
+  catch(e){$('appError').textContent=e.message;}
+}
+$('loginForm').onsubmit=async function(e){
+  e.preventDefault();var form=e.target,button=form.querySelector('button');button.disabled=true;
+  try{
+    var data=await api('/api/login','POST',{code:form.elements.code.value,password:form.elements.password.value});
+    token=data.token;user=data.user;$('staffName').textContent=user.name+' — '+user.role;
+    $('loginPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');await refresh();
+  }catch(error){$('loginError').textContent=error.message;}
+  finally{button.disabled=false;}
+};
+$('orders').onclick=async function(e){
+  var button=e.target.closest('[data-order]');if(!button)return;button.disabled=true;
+  try{await api('/api/order/status','POST',{orderId:button.dataset.order,status:button.dataset.status});await refresh();}
+  catch(error){$('appError').textContent=error.message;button.disabled=false;}
+};
+$('refreshBtn').onclick=refresh;
+$('logoutBtn').onclick=async function(){try{await api('/api/logout','POST',{})}catch(_){}token='';user=null;orders=[];$('appPanel').classList.add('hidden');$('loginPanel').classList.remove('hidden');$('loginForm').reset();};
+})();
+</script>
+</body>
+</html>
