@@ -4,7 +4,7 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
-const files = ['electron/main.js', 'electron/preload.js', 'web/app.js'];
+const files = ['electron/main.js', 'electron/preload.js', 'web/app.js', 'remote-control/server.js'];
 let failed = false;
 
 for (const relative of files) {
@@ -19,6 +19,16 @@ for (const relative of files) {
 
 const app = read('web/app.js');
 const html = read('web/index.html');
+const controlHtml = read('remote-control/control.html');
+for (const [index, match] of [...controlHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)].entries()) {
+  try {
+    new Function(match[1]);
+    console.log('OK JavaScript: remote-control/control.html inline script', index + 1);
+  } catch (error) {
+    failed = true;
+    console.error('FAIL JavaScript: remote-control/control.html inline script', error.message);
+  }
+}
 const preload = read('electron/preload.js');
 const renderFunctionStart = app.indexOf('async function render()');
 const dispatchStart = renderFunctionStart >= 0 ? app.indexOf('const map = {', renderFunctionStart) : -1;
