@@ -78,7 +78,7 @@ function secureEmployeeCredentials(data) {
   if (!data || !Array.isArray(data.employees)) return;
   for (const employee of data.employees) {
     const legacyPassword = typeof employee.pin === 'string' ? employee.pin : (typeof employee.password === 'string' ? employee.password : '');
-    if (legacyPassword && !(employee.passwordHash && employee.passwordSalt)) {
+    if (legacyPassword) {
       const salt = crypto.randomBytes(16).toString('hex');
       employee.passwordSalt = salt;
       employee.passwordHash = crypto.scryptSync(legacyPassword, salt, 64).toString('hex');
