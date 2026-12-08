@@ -502,7 +502,7 @@
       if(state.data.employees.some(x=>x.id!==staffId&&String(x.code||'').toLowerCase()===v.code.trim().toLowerCase()))return toast('كود الدخول مستخدم لموظف آخر',true);
       Object.assign(e,{name:v.name.trim(),code:v.code.trim(),role:v.role,active:f.elements.active.checked});
       if(v.pin.trim())e.pin=v.pin.trim();
-      if(!staffId){state.data.employees.push({...e,id:id('employee')});if(e.role==='مدير')logManagerAction('manager-add','إضافة مدير: '+e.name,e.id);}else if(e.role==='مدير'&&v.pin.trim())logManagerAction('manager-password','تغيير كلمة مرور المدير: '+e.name,e.id);
+      if(!staffId){const newEmployee={...e,id:id('employee')};state.data.employees.push(newEmployee);if(e.role==='مدير')logManagerAction('manager-add','إضافة مدير: '+e.name,newEmployee.id);}else if(e.role==='مدير'&&v.pin.trim())logManagerAction('manager-password','تغيير كلمة مرور المدير: '+e.name,e.id);
       closeModal();await persist('تم حفظ الموظف');render();
     };
   }
