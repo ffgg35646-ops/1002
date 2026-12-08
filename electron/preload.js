@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('sufra', {
   listBackups: () => ipcRenderer.invoke('backup:list'),
   restoreBackup: () => ipcRenderer.invoke('backup:restore'),
   showDataFolder: () => ipcRenderer.invoke('app:show-data-folder'),
+  mobileStatus: () => ipcRenderer.invoke('mobile:status'),
+  startMobile: port => ipcRenderer.invoke('mobile:start', port),
+  stopMobile: () => ipcRenderer.invoke('mobile:stop'),
   listPrinters: () => ipcRenderer.invoke('printers:list'),
   print: options => ipcRenderer.invoke('app:print', options || {})
 });
