@@ -19,7 +19,7 @@ An independent offline-first restaurant POS desktop application for Windows. It 
 ## Offline and independent operation
 
 - Starts directly in the application; no activation page, machine code, license server, WhatsApp service, or internet connection is required at runtime.
-- Data is stored locally in a JSON file, with backup and restore from Settings.
+- Data is stored locally in a JSON file. Portable backups use AES-256-GCM encryption with a password and restore saves a safety copy first; older JSON backups from this independent edition can still be restored.
 - The initial data file contains sample menu records and a local manager account.
 
 ## Windows build
