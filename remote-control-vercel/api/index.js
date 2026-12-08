@@ -115,6 +115,7 @@ function routePath(req) {
 }
 
 function managerAlgorithm(value) {
+  if (value && value.passwordAlgorithm === 'plain') return 'plain';
   if (value && value.passwordAlgorithm === 'bcrypt') return 'bcrypt';
   if (value && value.passwordSalt) return 'scrypt';
   if (value && /^\$2[aby]\$\d\d\$/.test(String(value.passwordHash || ''))) return 'bcrypt';
@@ -137,10 +138,11 @@ function sanitizeManager(value) {
   if (!manager.name || !manager.code) throw new Error('Manager name and login code are required.');
   const validBcrypt = /^\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}$/.test(manager.passwordHash);
   const validScrypt = /^[a-f0-9]{128}$/i.test(manager.passwordHash) && /^[a-f0-9]{32}$/i.test(manager.passwordSalt);
-  if ((algorithm === 'bcrypt' && !validBcrypt) || (algorithm === 'scrypt' && !validScrypt)) {
-    throw new Error('The manager password hash does not match the POS application.');
+  const validPlain = manager.passwordHash.length >= 4 && manager.passwordHash.length <= 128;
+  if ((algorithm === 'bcrypt' && !validBcrypt) || (algorithm === 'scrypt' && !validScrypt) || (algorithm === 'plain' && !validPlain)) {
+    throw new Error('The manager password value does not match the selected password mode.');
   }
-  if (algorithm === 'bcrypt') delete manager.passwordSalt;
+  if (algorithm !== 'scrypt') delete manager.passwordSalt;
   return manager;
 }
 
@@ -150,7 +152,7 @@ function sameManager(a, b) {
     a.code === b.code &&
     a.active === b.active &&
     managerAlgorithm(a) === managerAlgorithm(b) &&
-    (managerAlgorithm(a) === 'bcrypt' || a.passwordSalt === b.passwordSalt) &&
+    (managerAlgorithm(a) !== 'scrypt' || a.passwordSalt === b.passwordSalt) &&
     a.passwordHash === b.passwordHash;
 }
 
@@ -249,19 +251,15 @@ async function handleAdmin(req, res, route, collection) {
     }
     if (!client.manager) return json(res, 409, { error: 'شغّل برنامج الكاشير وضع ملف الربط أولًا حتى يسجل حساب المدير.' });
 
-    const algorithm = managerAlgorithm(client.manager);
+    let algorithm = managerAlgorithm(client.manager);
     let passwordSalt = client.manager.passwordSalt || '';
     let passwordHash = client.manager.passwordHash || '';
     if (body.password) {
       const password = String(body.password);
       if (password.length < 4 || password.length > 128) return json(res, 400, { error: 'كلمة المرور يجب أن تكون من 4 إلى 128 حرفًا' });
-      if (algorithm === 'bcrypt') {
-        passwordHash = bcrypt.hashSync(password, 10);
-        passwordSalt = '';
-      } else {
-        passwordSalt = crypto.randomBytes(16).toString('hex');
-        passwordHash = crypto.scryptSync(password, passwordSalt, 64).toString('hex');
-      }
+      algorithm = 'plain';
+      passwordHash = password;
+      passwordSalt = '';
     }
     if (!passwordHash || (algorithm === 'scrypt' && !passwordSalt)) return json(res, 400, { error: 'تعذر تحديد طريقة كلمة مرور برنامج العميل' });
 
