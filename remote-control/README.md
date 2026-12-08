@@ -82,11 +82,11 @@ The Vercel-ready adapter is in remote-control-vercel/. When creating the Vercel 
 
 Set these encrypted Production environment variables in the Vercel project:
 
-- MONGODB_URI: a dedicated MongoDB Atlas connection string for the sufra_control database.
-- MONGODB_DB: sufra_control.
+- MONGODB_URI: a dedicated MongoDB Atlas connection string for the sufra_pos_control database.
+- MONGODB_DB: sufra_pos_control.
 - CONTROL_ADMIN_KEY: a random secret of at least 32 characters.
 
-The Atlas database user should have only readWrite on sufra_control, not atlasAdmin. Never commit these values, a client token, or a manager password to the repository.
+The Atlas database user should have only readWrite on sufra_pos_control, not atlasAdmin. Never commit these values, a client token, or a manager password to the repository.
 
 The owner panel is https://YOUR-PROJECT.vercel.app/control; the POS config uses the root origin, for example https://YOUR-PROJECT.vercel.app, with a unique client token for every restaurant. The /health endpoint verifies the Vercel Function can connect to Atlas.
 

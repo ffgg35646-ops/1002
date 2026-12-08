@@ -14,8 +14,8 @@ This project is the serverless hosting adapter for Sufra POS remote manager cont
 
 Add these as encrypted/sensitive Production (and Preview only when testing):
 
-- `MONGODB_URI`: MongoDB connection string for the dedicated `sufra_control` database.
-- `MONGODB_DB`: `sufra_control`
+- `MONGODB_URI`: MongoDB connection string for the dedicated `sufra_pos_control` database.
+- `MONGODB_DB`: `sufra_pos_control`
 - `CONTROL_ADMIN_KEY`: random secret with at least 32 characters.
 
 Do not commit environment variables or customer tokens to Git.
