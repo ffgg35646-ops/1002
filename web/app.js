@@ -263,13 +263,27 @@
     }
   }
 
+
+  function createInstallmentSchedule(order, count, firstDate){
+    const n=Math.max(1,Math.min(36,Math.floor(Number(count)||1)));
+    const due=Number(order.due||0);if(due<=0)return;
+    const start=new Date((firstDate||todayISO())+'T12:00:00');
+    let allocated=0;
+    for(let i=0;i<n;i++){
+      const amount=i===n-1?Math.round((due-allocated)*100)/100:Math.round((due/n)*100)/100;
+      allocated+=amount;
+      const date=new Date(start);date.setMonth(date.getMonth()+i);
+      state.data.installments.push({id:id('installment'),orderId:order.id,customerId:order.customerId,number:i+1,count:n,amount,paidAmount:0,paid:false,dueDate:date.toISOString().slice(0,10),createdAt:new Date().toISOString()});
+    }
+  }
+
   async function checkout() {
     if(!state.cart.length)return toast('أضف منتجات للطلب أولاً',true);
     if(state.cartType==='dinein'&&!state.cartTable)return toast('اختر الطاولة أولاً',true);
     const subtotal=state.cart.reduce((n,x)=>n+x.price*x.qty,0), discount=Math.min(subtotal,state.discount), taxable=subtotal-discount;
     const tax=taxable*Number(state.data.settings.taxRate||0)/100,service=taxable*Number(state.data.settings.serviceRate||0)/100,deliveryFee=state.cartType==='delivery'?Number(state.data.settings.deliveryFee||0):0,total=taxable+tax+service+deliveryFee;
     const options=state.data.paymentMethods.filter(x=>x.active!==false).map(x=>({value:x.kind,label:x.name})).filter((x,i,a)=>a.findIndex(y=>y.value===x.value)===i).concat([{value:'credit',label:'آجل / على الحساب'}]);
-    modal('تأكيد الدفع',`<form id="checkoutForm" class="form-grid">${selectField('طريقة الدفع','payment',options,'cash')}${selectField('العميل','customerId',[{value:'',label:'عميل نقدي'},...state.data.customers.map(c=>({value:c.id,label:c.name}))],'') }${field('المبلغ المدفوع الآن','paidAmount',total,'number','min="0" step="0.01"')}${state.cartType==='delivery'?field('اسم مستلم الطلب','deliveryCustomer','')+field('رقم هاتف المستلم','deliveryPhone','')+field('عنوان التوصيل','deliveryAddress',''):''}<label class="field full"><span>ملاحظات للمطبخ</span><textarea name="notes" rows="2"></textarea></label><div class="checkout-total full"><span>الإجمالي المستحق</span><strong>${money(total)}</strong></div></form>`,`<button class="btn btn-outline" data-close-modal>رجوع</button><button class="btn btn-primary" id="confirmCheckout">تأكيد وحفظ الطلب</button>`);
+    modal('تأكيد الدفع',`<form id="checkoutForm" class="form-grid">${selectField('طريقة الدفع','payment',options,'cash')}${selectField('العميل','customerId',[{value:'',label:'عميل نقدي'},...state.data.customers.map(c=>({value:c.id,label:c.name}))],'') }${field('المبلغ المدفوع الآن','paidAmount',total,'number','min="0" step="0.01"')}${field('عدد الأقساط عند البيع الآجل','installmentCount','1','number','min="1" max="36" step="1"')}${field('تاريخ أول استحقاق','firstDueDate',todayISO(),'date')}${state.cartType==='delivery'?field('اسم مستلم الطلب','deliveryCustomer','')+field('رقم هاتف المستلم','deliveryPhone','')+field('عنوان التوصيل','deliveryAddress',''):''}<label class="field full"><span>ملاحظات للمطبخ</span><textarea name="notes" rows="2"></textarea></label><div class="checkout-total full"><span>الإجمالي المستحق</span><strong>${money(total)}</strong></div></form>`,`<button class="btn btn-outline" data-close-modal>رجوع</button><button class="btn btn-primary" id="confirmCheckout">تأكيد وحفظ الطلب</button>`);
     $('#confirmCheckout').onclick=async()=>{
       const form=$('#checkoutForm'),v=Object.fromEntries(new FormData(form).entries());
       if(!state.data.settings.allowNegativeStock){for(const line of state.cart){for(const requirement of stockRequirementsForItem(line)){if(Number(requirement.item.stock||0)<requirement.amount)return toast('الكمية غير كافية: '+requirement.item.name,true);}}}
@@ -277,7 +291,7 @@
       const paid=v.payment==='credit'?Math.min(total,Math.max(0,Number(v.paidAmount||0))):total;
       if(v.payment==='credit'&&paid<total&&!v.customerId)return toast('اختر العميل لتسجيل المبلغ المتبقي على الحساب',true);
       const order={id:id('order'),number,createdAt:new Date().toISOString(),type:state.cartType,tableId:state.cartType==='dinein'?state.cartTable:'',deliveryFee:deliveryFee||0,items:state.cart.map(x=>({...x})),subtotal,discount,tax,service,total,paid,due:Math.max(0,total-paid),payment:v.payment,customerId:v.customerId||'',deliveryCustomer:v.deliveryCustomer||'',deliveryPhone:v.deliveryPhone||'',deliveryAddress:v.deliveryAddress||'',notes:v.notes||'',discountCode:state.discountCode||'',status:'new'};
-      state.data.orders.push(order);order.items.forEach(i=>applyStockChange(i,-1));
+      state.data.orders.push(order);if(order.due>0&&order.payment==='credit')createInstallmentSchedule(order,v.installmentCount,v.firstDueDate);order.items.forEach(i=>applyStockChange(i,-1));
       if(paid>0){const walletKind=v.payment==='card'?'bank':v.payment==='wallet'?'electronic':'cash';const wallet=state.data.wallets.find(x=>x.kind===walletKind)||state.data.wallets[0];if(wallet){wallet.balance=Number(wallet.balance||0)+paid;state.data.walletTransactions.push({id:id('wallet-tx'),walletId:wallet.id,kind:'deposit',amount:paid,reason:'تحصيل الفاتورة '+number,createdAt:new Date().toISOString()});}}
       if(order.tableId){const t=state.data.tables.find(x=>x.id===order.tableId);if(t)t.status='occupied';}
       state.cart=[];state.discount=0;state.discountCode='';state.cartTable='';state.cartType='takeaway';closeModal();await persist(`تم حفظ الطلب ${number}`);go('kitchen');
@@ -360,7 +374,7 @@
 
 
   function ensureAdvancedData() {
-    ['suppliers','purchases','rawMaterials','couriers','returns','shifts','paymentMethods','wallets','walletTransactions','attendance','payroll','discounts','roles','customerReceipts','supplierPayments','halls','combos','recipes','deletedRecords','auditLog'].forEach(k=>{if(!Array.isArray(state.data[k]))state.data[k]=[];});
+    ['suppliers','purchases','rawMaterials','couriers','returns','shifts','paymentMethods','wallets','walletTransactions','attendance','payroll','discounts','roles','customerReceipts','supplierPayments','halls','combos','recipes','deletedRecords','auditLog','installments'].forEach(k=>{if(!Array.isArray(state.data[k]))state.data[k]=[];});
     if(!state.data.halls.length)state.data.halls=[{id:'hall-main',name:'الصالة الرئيسية'}];
     state.data.tables.forEach(t=>{if(!t.hallId)t.hallId=state.data.halls[0]?.id||'';});
     if(!state.data.paymentMethods.length)state.data.paymentMethods=[{id:'pm-cash',name:'نقدي',kind:'cash',active:true},{id:'pm-card',name:'بطاقة',kind:'card',active:true},{id:'pm-wallet',name:'محفظة',kind:'wallet',active:true}];
@@ -530,6 +544,7 @@
     return '<div class="page-heading"><div><h1>حسابات العملاء والموردين</h1><p>الأرصدة الآجلة والتحصيلات والسداد</p></div><div class="heading-actions"><button class="btn btn-outline" data-action="receive-customer">＋ تحصيل من عميل</button><button class="btn btn-primary" data-action="pay-supplier">＋ سداد مورد</button></div></div>'+
       '<section class="panel"><div class="panel-head"><div><h3>حسابات العملاء</h3><p>إجمالي الفواتير والتحصيلات والرصيد المتبقي</p></div></div>'+advTable(['العميل','الهاتف','إجمالي الفواتير','الرصيد المستحق','عدد الفواتير'],cust)+'</section>'+
       '<section class="panel"><div class="panel-head"><div><h3>حسابات الموردين</h3><p>فواتير الشراء والمبالغ التي تم سدادها</p></div></div>'+advTable(['المورد','الهاتف','إجمالي المشتريات','المستحق','عدد الفواتير'],supp)+'</section>'+
+      '<section class="panel"><div class="panel-head"><div><h3>الأقساط المستحقة والمتأخرة</h3><p>مرتبطة بفواتير البيع الآجل</p></div></div>'+advTable(['العميل','الفاتورة','رقم القسط','الاستحقاق','قيمة القسط','المدفوع','المتبقي','الحالة'],[...state.data.installments].filter(x=>!x.paid).sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate))).map(x=>{const order=state.data.orders.find(o=>o.id===x.orderId),customer=state.data.customers.find(c=>c.id===x.customerId),late=x.dueDate<todayISO();return '<tr><td>'+esc(customer?.name||'—')+'</td><td>'+esc(order?.number||'—')+'</td><td>'+x.number+'/'+x.count+'</td><td>'+esc(x.dueDate)+'</td><td>'+money(x.amount)+'</td><td>'+money(x.paidAmount||0)+'</td><td>'+money(Math.max(0,x.amount-(x.paidAmount||0)))+'</td><td><span class="status '+(late?'red':'orange')+'">'+(late?'متأخر':'مستحق')+'</span></td></tr>'}))+'</section>'+
       '<section class="panel"><div class="panel-head"><div><h3>آخر التحصيلات</h3></div></div>'+advTable(['العميل','الفاتورة','المبلغ','التاريخ'],[...state.data.customerReceipts].reverse().slice(0,30).map(r=>'<tr><td>'+esc((state.data.customers.find(c=>c.id===r.customerId)||{}).name||'—')+'</td><td>'+esc((state.data.orders.find(o=>o.id===r.orderId)||{}).number||'—')+'</td><td>'+money(r.amount)+'</td><td>'+fmtDate(r.createdAt)+'</td></tr>'))+'</section>'+
       '<section class="panel"><div class="panel-head"><div><h3>آخر سندات سداد الموردين</h3></div></div>'+advTable(['المورد','المبلغ','التاريخ','ملاحظات'],[...state.data.supplierPayments].reverse().slice(0,30).map(p=>'<tr><td>'+esc((state.data.suppliers.find(s=>s.id===p.supplierId)||{}).name||'—')+'</td><td>'+money(p.amount)+'</td><td>'+fmtDate(p.createdAt)+'</td><td>'+esc(p.notes||'—')+'</td></tr>'))+'</section>';
   }
@@ -542,6 +557,16 @@
       const order=state.data.orders.find(o=>o.id===v.orderId),amount=Number(v.amount);
       if(!order||amount<=0||amount>Number(order.due||0))return toast('المبلغ أكبر من المتبقي على الفاتورة أو الفاتورة غير صالحة',true),false;
       order.paid=Number(order.paid||0)+amount;order.due=Math.max(0,Number(order.total||0)-order.paid);
+      let remainingPayment=amount;
+      state.data.installments.filter(x=>x.orderId===order.id&&!x.paid).sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate))).forEach(inst=>{
+        if(remainingPayment<=0)return;
+        const left=Math.max(0,Number(inst.amount||0)-Number(inst.paidAmount||0));
+        const applied=Math.min(left,remainingPayment);
+        inst.paidAmount=Number(inst.paidAmount||0)+applied;
+        inst.paid=inst.paidAmount+0.0001>=Number(inst.amount||0);
+        inst.paidAt=inst.paid?new Date().toISOString():'';
+        remainingPayment-=applied;
+      });
       state.data.customerReceipts.push({...v,id:id('customer-receipt'),customerId:order.customerId,amount,createdAt:new Date().toISOString()});
       const kind=v.payment==='card'?'bank':v.payment==='wallet'?'electronic':'cash';
       const w=state.data.wallets.find(x=>x.kind===kind)||state.data.wallets[0];
