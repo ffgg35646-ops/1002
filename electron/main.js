@@ -426,8 +426,8 @@ ipcMain.handle('data:save', (event, data) => {
       const before = previous[key] === undefined && Array.isArray(data[key]) && data[key].length === 0 ? [] : previous[key];
       const after = data[key] === undefined && Array.isArray(before) && before.length === 0 ? [] : data[key];
       if (JSON.stringify(before) === JSON.stringify(after)) continue;
-      if (key === 'halls' && previous.halls === undefined && JSON.stringify(after) === JSON.stringify([{ id: 'hall-main', name: 'الصالة الرئيسية' }])) continue;
-      if (key === 'roles' && previous.roles === undefined) {
+      if (key === 'halls' && (!previous.halls || previous.halls.length === 0) && JSON.stringify(after) === JSON.stringify([{ id: 'hall-main', name: 'الصالة الرئيسية' }])) continue;
+      if (key === 'roles' && (!previous.roles || previous.roles.length === 0)) {
         const bootstrapRoles = [
           { id: 'r-manager', name: 'مدير', permissions: ['all'] },
           { id: 'r-supervisor', name: 'مشرف', permissions: ['dashboard','pos','kitchen','orders','tables','products','inventory','reservations','customers','accounts','purchases','materials','couriers','returns','payments','shifts','reports','expenses','captains'] },
