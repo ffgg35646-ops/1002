@@ -60,9 +60,18 @@ async function loadClients(){
   try{
     const result=await api('/api/admin/clients');
     $('connection').textContent='تم الاتصال — '+result.clients.length+' عميل';
-    $('clients').innerHTML=result.clients.length?result.clients.map(c=>'<tr><td><b>'+esc(c.name)+'</b></td><td>'+esc(c.managerName||'لم تتم المزامنة')+'</td><td>'+esc(c.managerCode||'—')+'</td><td>'+(c.managerActive===false?'<span style="color:#b32929">موقوف</span>':c.managerActive===true?'<span style="color:#16834a">نشط</span>':'—')+'</td><td>'+esc(c.lastSeen?new Date(c.lastSeen).toLocaleString('ar-EG'):'لم يتصل بعد')+'</td><td>'+c.logCount+'</td><td class="actions"><button class="secondary" onclick="editManager(\''+c.id+'\')">تعديل المدير</button><button class="secondary" onclick="viewLogs(\''+c.id+'\')">السجل</button><button class="danger" onclick="showConfig(\''+c.id+'\')">ملف الربط</button></td></tr>').join(''):'<tr><td colspan="7" class="muted">لا يوجد عملاء حتى الآن.</td></tr>';
+    $('clients').innerHTML=result.clients.length?result.clients.map(c=>'<tr><td><b>'+esc(c.name)+'</b></td><td>'+esc(c.managerName||'لم تتم المزامنة')+'</td><td>'+esc(c.managerCode||'—')+'</td><td>'+(c.managerActive===false?'<span style="color:#b32929">موقوف</span>':c.managerActive===true?'<span style="color:#16834a">نشط</span>':'—')+'</td><td>'+esc(c.lastSeen?new Date(c.lastSeen).toLocaleString('ar-EG'):'لم يتصل بعد')+'</td><td>'+c.logCount+'</td><td class="actions"><button type="button" class="secondary" data-action="edit-manager" data-client-id="'+esc(c.id)+'">تعديل المدير</button><button type="button" class="secondary" data-action="view-logs" data-client-id="'+esc(c.id)+'">السجل</button><button type="button" class="danger" data-action="show-config" data-client-id="'+esc(c.id)+'">ملف الربط</button></td></tr>').join(''):'<tr><td colspan="7" class="muted">لا يوجد عملاء حتى الآن.</td></tr>';
   }catch(error){$('connection').textContent='تعذر الاتصال';show(error.message,true);}
 }
+$('clients').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-action][data-client-id]');
+  if(!button)return;
+  const id=button.dataset.clientId;
+  const action=button.dataset.action;
+  if(action==='edit-manager') void window.editManager(id);
+  else if(action==='view-logs') void window.viewLogs(id);
+  else if(action==='show-config') void window.showConfig(id);
+});
 $('loadBtn').onclick=loadClients;
 $('newClientForm').onsubmit=async event=>{
   event.preventDefault();
