@@ -20,7 +20,7 @@ for (const relative of files) {
 const app = read('web/app.js');
 const html = read('web/index.html');
 const ownerStartHtml = read('remote-control/owner-start.html');
-for (const [index, match] of [...ownerStartHtml.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)].entries()) {
+for (const [index, match] of [...ownerStartHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)].entries()) {
   try {
     new Function(match[1]);
     console.log('OK JavaScript: remote-control/owner-start.html inline script', index + 1);
