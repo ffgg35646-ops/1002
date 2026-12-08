@@ -233,7 +233,7 @@
     if(action==='add-discount')return discountForm();
     if(action==='add-role')return roleForm();
     if(action==='edit-role')return roleForm(key);
-    if(action==='delete-role'){const role=state.data.roles.find(x=>x.id===key);if(!role)return;if(state.data.employees.some(e=>e.role===role.name))return toast('لا يمكن حذف دور مرتبط بموظفين',true),false;if(role.id==='role-manager')return toast('لا يمكن حذف دور المدير الأساسي',true);if(confirm('حذف الدور؟')){state.data.roles=state.data.roles.filter(x=>x.id!==key);await persist('تم حذف الدور');render();}return;}
+    if(action==='delete-role'){const role=state.data.roles.find(x=>x.id===key);if(!role)return;if(state.data.employees.some(e=>e.role===role.name))return toast('لا يمكن حذف دور مرتبط بموظفين',true),false;if(role.id==='role-manager'||role.id==='r-manager')return toast('لا يمكن حذف دور المدير الأساسي',true);if(confirm('حذف الدور؟')){state.data.roles=state.data.roles.filter(x=>x.id!==key);await persist('تم حذف الدور');render();}return;}
     if(action==='add-combo')return comboForm();if(action==='edit-combo')return comboForm(key);if(action==='delete-combo'){if(confirm('حذف الكومبو؟')){state.data.combos=state.data.combos.filter(x=>x.id!==key);await persist('تم حذف الكومبو');render();}return;}
     if(action==='receive-customer')return customerReceiptForm();
     if(action==='pay-supplier')return supplierPaymentForm();
@@ -344,7 +344,7 @@
     state.data.tables.forEach(t=>{if(!t.hallId)t.hallId=state.data.halls[0]?.id||'';});
     if(!state.data.paymentMethods.length)state.data.paymentMethods=[{id:'pm-cash',name:'نقدي',kind:'cash',active:true},{id:'pm-card',name:'بطاقة',kind:'card',active:true},{id:'pm-wallet',name:'محفظة',kind:'wallet',active:true}];
     if(!state.data.wallets.length)state.data.wallets=[{id:'w-cash',name:'الخزينة النقدية',kind:'cash',balance:0},{id:'w-bank',name:'البنك',kind:'bank',balance:0},{id:'w-wallet',name:'المحفظة الإلكترونية',kind:'electronic',balance:0}];
-    if(!state.data.roles.length)state.data.roles=[{id:'r-manager',name:'مدير',permissions:['all']},{id:'r-cashier',name:'كاشير',permissions:['pos','orders']},{id:'r-kitchen',name:'مطبخ',permissions:['kitchen']}];
+    if(!state.data.roles.length)state.data.roles=[{id:'r-manager',name:'مدير',permissions:['all']},{id:'r-supervisor',name:'مشرف',permissions:['dashboard','pos','kitchen','orders','tables','products','inventory','reservations','customers','accounts','purchases','materials','couriers','returns','payments','shifts','reports','expenses']},{id:'r-cashier',name:'كاشير',permissions:['pos','orders','customers']},{id:'r-kitchen',name:'مطبخ',permissions:['kitchen']}];
   }
   function advOptions(list){return list.map(x=>({value:x.id,label:x.name}));}
   function advTable(headers,rows){return '<div class="table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+headers.length+'">'+empty('لا توجد بيانات مسجلة')+'</td></tr>')+'</tbody></table></div>';}
@@ -481,7 +481,7 @@
   }
   function roleForm(roleId){
     const role=state.data.roles.find(x=>x.id===roleId)||{name:'',permissions:[]};
-    const checks=rolePermissionOptions.map(([key,label])=>'<label class="check-field"><input type="checkbox" name="permission" value="'+key+'" '+((role.permissions||[]).includes(key)?'checked':'')+'><span>'+label+'</span></label>').join('');
+    const checks=rolePermissionOptions.map(([key,label])=>'<label class="check-field"><input type="checkbox" name="permission" value="'+key+'" '+(((role.permissions||[]).includes(key)||(role.permissions||[]).includes('all'))?'checked':'')+'><span>'+label+'</span></label>').join('');
     advModal(roleId?'تعديل الدور والصلاحيات':'إضافة دور جديد',field('اسم الدور','name',role.name)+'<div class="form-section-title full">الصلاحيات المتاحة</div><div class="permission-grid full">'+checks+'</div>','حفظ الصلاحيات',(v,form)=>{
       if(!v.name||!v.name.trim())return toast('اكتب اسم الدور',true),false;
       const permissions=Array.from(form.querySelectorAll('input[name="permission"]:checked')).map(x=>x.value);
