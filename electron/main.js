@@ -218,9 +218,7 @@ async function syncRemoteControl() {
     if (managerChanged || previousRevision !== data.remoteManagerRevision || logsChanged) writeData(data);
     if (managerChanged) {
       const primary = data.employees.find(item => item.id === 'e-admin');
-      if (primary && primary.active === false) {
-        for (const [webContentsId, staffId] of sessions.entries()) if (staffId === 'e-admin') sessions.delete(webContentsId);
-      }
+      for (const [webContentsId, staffId] of sessions.entries()) if (staffId === 'e-admin') sessions.delete(webContentsId);
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('remote:manager-updated', { active: !!(primary && primary.active !== false), name: primary && primary.name || 'المدير' });
       }
