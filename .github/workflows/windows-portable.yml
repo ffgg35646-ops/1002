@@ -1,7 +1,7 @@
 name: Build Sufra POS Windows Portable
 on:
   push:
-    branches: [main]
+    branches: [main, manager-remote-control]
   workflow_dispatch:
 permissions:
   contents: read
