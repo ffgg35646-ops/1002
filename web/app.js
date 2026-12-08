@@ -18,6 +18,24 @@
     $('#quickBackup').addEventListener('click', makeBackup);
     modalRoot.addEventListener('click', e => { if (e.target.matches('[data-close-modal]')) closeModal(); });
     if (window.sufra.onMobileOrderUpdated) window.sufra.onMobileOrderUpdated(updateOrderFromMobile);
+    if (window.sufra.onRemoteManagerUpdated) window.sufra.onRemoteManagerUpdated(async payload => {
+      state.currentUser = await window.sufra.currentUser();
+      if (!state.currentUser) {
+        state.data = null;
+        state.cart = [];
+        page.innerHTML = '<div class="empty"><b>تم إيقاف حساب المدير أو تحديثه. سجّل الدخول ببيانات المدير الجديدة.</b></div>';
+        showLogin('تم تحديث حساب المدير؛ استخدم بيانات الدخول الجديدة.');
+        return;
+      }
+      state.data = await window.sufra.load();
+      ensureAdvancedData();
+      state.settings = state.data.settings;
+      updateUserHeader();
+      applyAccess();
+      if (!canAccessPage(state.page)) state.page = 'dashboard';
+      await render();
+      toast('تم استلام تحديث حساب المدير من لوحة التحكم');
+    });
     state.currentUser = await window.sufra.currentUser();
     if (!state.currentUser) { page.innerHTML = '<div class="empty"><b>تسجيل الدخول مطلوب</b></div>'; showLogin(); return; }
     await loadAuthenticatedApp();
