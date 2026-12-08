@@ -17,6 +17,7 @@
     $('#nav').addEventListener('click', e => { const btn = e.target.closest('[data-page]'); if (btn) go(btn.dataset.page); });
     $('#quickBackup').addEventListener('click', makeBackup);
     modalRoot.addEventListener('click', e => { if (e.target.matches('[data-close-modal]')) closeModal(); });
+    if (window.sufra.onMobileOrderUpdated) window.sufra.onMobileOrderUpdated(updateOrderFromMobile);
     state.currentUser = await window.sufra.currentUser();
     if (!state.currentUser) { page.innerHTML = '<div class="empty"><b>تسجيل الدخول مطلوب</b></div>'; showLogin(); return; }
     await loadAuthenticatedApp();
@@ -142,6 +143,18 @@
     } catch (error) { toast('تعذر قراءة الطابعات: '+error.message,true); }
   }
 
+
+
+  function updateOrderFromMobile(payload) {
+    if (!payload || !state.data) return;
+    const order=state.data.orders.find(item=>item.id===payload.orderId);
+    if(order) order.status=payload.status;
+    if(payload.status==='served'&&payload.tableId) {
+      const table=state.data.tables.find(item=>item.id===payload.tableId);
+      if(table)table.status='available';
+    }
+    if(state.page==='orders'||state.page==='kitchen'||state.page==='tables'||state.page==='dashboard') render();
+  }
 
   async function loadMobileStatus() {
     const info=$('#mobileAccessInfo'),badge=$('#mobileStatusBadge');
