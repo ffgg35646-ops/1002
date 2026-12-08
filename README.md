@@ -11,9 +11,10 @@ An independent offline-first restaurant POS desktop application for Windows. It 
 - Cashier discounts by code, custom payment methods, wallets, shifts, and cash reconciliation.
 - Customer credit invoices, account collection, supplier balances, and supplier settlement.
 - Delivery orders, courier assignment, and delivery tracking.
-- Invoice viewing, printing, editing of notes/discount/delivery details, and partial returns.
-- Expenses, staff records, attendance, payroll, roles, and permissions records.
+- Invoice viewing, printer selection, configurable copies/paper, editing of notes/discount/delivery details, and partial returns.
+- Expenses, employee login, roles with active screen permissions, attendance, payroll, and captain accounts with shift/date reports.
 - Sales reports, payment summaries, CSV export, recoverable deleted records, and local backups.
+- Optional restaurant Wi-Fi access from a phone for order/kitchen tracking, using the same employee credentials; this mobile page currently covers the order and kitchen workflow, not every desktop screen.
 
 ## Offline and independent operation
 
@@ -40,3 +41,13 @@ When launched from the portable executable, data is saved in `Sufra POS Data` be
 ## Known scope differences
 
 This implementation is independent and does not reuse or unlock the previous program's protected executable. Its storage engine is local JSON rather than SQLite. The listed workflows have been implemented in this edition, but full screen-by-screen parity, hardware/printer combinations, and end-to-end acceptance on the target Windows machine still require testing.
+
+
+## Employee access and mobile LAN
+
+- The desktop application requests an employee code and password before loading store data.
+- Employee passwords are stored as salted scrypt hashes. Existing PIN-based employee records are upgraded to hashes when saved.
+- Role permissions control navigation and are checked again when the local data service receives edits.
+- The manager can enable the mobile order/kitchen page from Settings. Phones must be on the same private restaurant Wi-Fi network and sign in with an active employee account.
+- The first-run manager account is `admin` / `1001`. Change it before using the system with real business data.
+- The mobile server is LAN-only; it is not a cloud service or an internet-facing hosting feature. Windows Firewall may ask to allow access on private networks.
