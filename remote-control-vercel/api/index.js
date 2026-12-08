@@ -1,11 +1,12 @@
 'use strict';
 
 const { MongoClient } = require('mongodb');
+const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
 const MAX_BODY = 1024 * 1024;
 const ALLOWED_LOG_TYPES = new Set([
-  'manager-add', 'manager-password', 'product-add', 'product-edit',
+  'manager-add', 'manager-password', 'manager-action', 'product-add', 'product-edit',
   'product-delete', 'order-edit', 'order-cancel'
 ]);
 
@@ -121,12 +122,11 @@ function sanitizeManager(value) {
     code: String(value.code || '').trim().slice(0, 80),
     role: 'مدير',
     active: value.active !== false,
-    passwordSalt: String(value.passwordSalt || ''),
     passwordHash: String(value.passwordHash || '')
   };
   if (!manager.name || !manager.code) throw new Error('Manager name and login code are required.');
-  if (!/^[a-f0-9]{32}$/i.test(manager.passwordSalt) || !/^[a-f0-9]{128}$/i.test(manager.passwordHash)) {
-    throw new Error('The manager password must be stored as a salted scrypt hash.');
+  if (!/^\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}$/.test(manager.passwordHash)) {
+    throw new Error('The manager password must be a bcrypt hash from the POS application.');
   }
   return manager;
 }
@@ -136,7 +136,6 @@ function sameManager(a, b) {
     a.name === b.name &&
     a.code === b.code &&
     a.active === b.active &&
-    a.passwordSalt === b.passwordSalt &&
     a.passwordHash === b.passwordHash;
 }
 
@@ -231,15 +230,13 @@ async function handleAdmin(req, res, route, collection) {
     const active = body.active !== false;
     if (!name || !code) return json(res, 400, { error: 'اسم المدير وكود الدخول مطلوبان' });
 
-    let passwordSalt = client.manager && client.manager.passwordSalt;
     let passwordHash = client.manager && client.manager.passwordHash;
     if (body.password) {
       const password = String(body.password);
       if (password.length < 4 || password.length > 128) return json(res, 400, { error: 'كلمة المرور يجب أن تكون من 4 إلى 128 حرفًا' });
-      passwordSalt = crypto.randomBytes(16).toString('hex');
-      passwordHash = crypto.scryptSync(password, passwordSalt, 64).toString('hex');
+      passwordHash = bcrypt.hashSync(password, 10);
     }
-    if (!passwordSalt || !passwordHash) return json(res, 400, { error: 'أدخل كلمة مرور المدير لأول مرة' });
+    if (!passwordHash) return json(res, 400, { error: 'أدخل كلمة مرور المدير لأول مرة' });
 
     const revision = Number(client.managerRevision || 0);
     const nextRevision = revision + 1;
@@ -256,7 +253,7 @@ async function handleAdmin(req, res, route, collection) {
       { id: client.id, managerRevision: revision },
       {
         $set: {
-          manager: { id: 'e-admin', name, code, role: 'مدير', active, passwordSalt, passwordHash }
+          manager: { id: 'e-admin', name, code, role: 'مدير', active, passwordHash }
         },
         $inc: { managerRevision: 1 },
         $push: { logs: { $each: [log], $slice: -2000 } }
