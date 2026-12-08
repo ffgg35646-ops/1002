@@ -51,3 +51,11 @@ This implementation is independent and does not reuse or unlock the previous pro
 - The manager can enable the mobile order/kitchen page from Settings. Phones must be on the same private restaurant Wi-Fi network and sign in with an active employee account.
 - The first-run manager account is `admin` / `1001`. Change it before using the system with real business data.
 - The mobile server is LAN-only; it is not a cloud service or an internet-facing hosting feature. Windows Firewall may ask to allow access on private networks.
+
+## Optional remote manager control
+
+The POS remains offline-first. When a customer-specific `remote-control.json` file is placed in the `Sufra POS Data` folder, the app optionally checks a separate HTTPS control service at startup, after saves, and every 60 seconds.
+
+The remote service synchronizes only the primary manager account and the small manager activity log (adding a manager, manager password changes, product add/edit/delete, and order edit/cancel). Sales, customers, stock, payment details, and order contents remain local. See [remote-control/README.md](remote-control/README.md) for server setup and per-customer linking.
+
+Remote control is optional and is not active in a normal build until a public HTTPS service and a unique client token are configured. Offline POS workflows are unchanged.
