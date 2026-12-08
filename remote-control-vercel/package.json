@@ -1,0 +1,12 @@
+{
+  "name": "sufra-remote-control-vercel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serverless remote manager control API for Sufra POS",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "mongodb": "6.17.0"
+  }
+}
