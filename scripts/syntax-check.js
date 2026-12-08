@@ -20,7 +20,7 @@ for (const relative of files) {
 const app = read('web/app.js');
 const html = read('web/index.html');
 const preload = read('electron/preload.js');
-const dispatchStart = app.indexOf('const map = { dashboard:');
+const dispatchStart = app.indexOf('const map = {');
 const dispatchEnd = dispatchStart >= 0 ? app.indexOf('};', dispatchStart) : -1;
 const mapSource = dispatchStart >= 0 && dispatchEnd > dispatchStart ? app.slice(dispatchStart, dispatchEnd + 2) : '';
 if (!mapSource) {
