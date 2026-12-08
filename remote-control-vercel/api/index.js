@@ -286,7 +286,9 @@ async function handleClientSync(req, res, collection) {
   if (!client) return json(res, 401, { error: 'Client token is invalid.' });
 
   const body = await readBody(req);
-  const localRevision = Math.max(0, Math.trunc(Number(body.managerRevision || 0)));
+  const parsedRevision = Number(body.managerRevision || 0);
+  if (!Number.isSafeInteger(parsedRevision) || parsedRevision < 0) return json(res, 400, { error: 'Invalid manager revision.' });
+  const localRevision = parsedRevision;
   const incomingManager = sanitizeManager(body.manager);
   let current = client;
 
@@ -338,7 +340,7 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'GET' && route === 'health') {
       const collection = await getClientsCollection();
-      await collection.database.command({ ping: 1 });
+      await mongoClient.db(String(process.env.MONGODB_DB || 'sufra_control')).command({ ping: 1 });
       return json(res, 200, { ok: true });
     }
 
