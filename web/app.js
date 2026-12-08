@@ -13,16 +13,24 @@
   const modalRoot = $('#modalRoot');
 
   async function boot() {
-    state.data = await window.sufra.load();
-    ensureAdvancedData();
-    state.settings = state.data.settings;
     $('#today').textContent = new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     $('#nav').addEventListener('click', e => { const btn = e.target.closest('[data-page]'); if (btn) go(btn.dataset.page); });
     $('#quickBackup').addEventListener('click', makeBackup);
     modalRoot.addEventListener('click', e => { if (e.target.matches('[data-close-modal]')) closeModal(); });
     state.currentUser = await window.sufra.currentUser();
     if (!state.currentUser) { page.innerHTML = '<div class="empty"><b>تسجيل الدخول مطلوب</b></div>'; showLogin(); return; }
-    updateUserHeader(); applyAccess();
+    await loadAuthenticatedApp();
+  }
+  async function loadAuthenticatedApp() {
+    state.data = await window.sufra.load();
+    ensureAdvancedData();
+    state.settings = state.data.settings;
+    updateUserHeader();
+    applyAccess();
+    if (!canAccessPage(state.page)) {
+      const first = Array.from(document.querySelectorAll('.nav-item')).find(button => !button.hidden);
+      state.page = first ? first.dataset.page : 'pos';
+    }
     await render();
   }
 
@@ -41,9 +49,9 @@
     return state.currentUser.isManager || permissions.includes('all') || permissions.includes(PAGE_PERMISSION[name] || name);
   }
   function applyAccess() {
-    $('.nav-item').forEach(button => { button.hidden = !canAccessPage(button.dataset.page); });
+    Array.from(document.querySelectorAll('.nav-item')).forEach(button => { button.hidden = !canAccessPage(button.dataset.page); });
     if (!canAccessPage(state.page)) {
-      const next = $('.nav-item').find(button => !button.hidden);
+      const next = Array.from(document.querySelectorAll('.nav-item')).find(button => !button.hidden);
       if (next) state.page = next.dataset.page;
     }
   }
@@ -69,10 +77,9 @@
       button.disabled = true; button.textContent = 'جارٍ التحقق…';
       try {
         const user = await window.sufra.login({ code: form.elements.code.value, password: form.elements.password.value });
-        state.currentUser = user; modalRoot.innerHTML = ''; updateUserHeader(); applyAccess();
-        const first = $('.nav-item').find(item => !item.hidden);
-        state.page = canAccessPage('dashboard') ? 'dashboard' : (first ? first.dataset.page : 'pos');
-        await render();
+        state.currentUser = user; modalRoot.innerHTML = '';
+        state.page = 'dashboard';
+        await loadAuthenticatedApp();
       } catch (error) {
         $('#loginError', modalRoot).textContent = error.message || 'تعذر تسجيل الدخول';
         button.disabled = false; button.textContent = 'دخول';
