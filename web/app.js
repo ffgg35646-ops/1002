@@ -215,7 +215,7 @@
     if(action==='add-expense')return expenseForm();if(action==='delete-expense'){const r=state.data.expenses.find(x=>x.id===key);if(r)archiveDeletedRecord('expenses',r);state.data.expenses=state.data.expenses.filter(x=>x.id!==key);await persist('تم نقل المصروف إلى المحذوفات');render();return;}
     if(action==='add-staff')return staffForm();if(action==='edit-staff')return staffForm(key);if(action==='delete-staff'){const r=state.data.employees.find(x=>x.id===key);if(r&&r.id!=='e-admin')archiveDeletedRecord('employees',r);state.data.employees=state.data.employees.filter(x=>x.id!==key);await persist('تم نقل الموظف إلى المحذوفات');render();return;}
     if(action==='make-backup')return makeBackup();if(action==='restore-backup')return restoreBackup();if(action==='show-folder'){await window.sufra.showDataFolder();return;}
-    if(action==='export-report')return exportReport();
+    if(action==='export-report'||action==='export-sales')return exportReport();
     if(action==='open-shift')return openShiftForm();
     if(action==='close-shift')return closeShiftForm();
     if(action==='add-supplier')return supplierForm();
@@ -303,7 +303,28 @@
   function stockForm(productId){const products=state.data.products;modal('تسجيل حركة مخزون',`<form id="entityForm" class="form-grid">${selectField('المنتج','productId',products.map(p=>({value:p.id,label:p.name})),productId||products[0]?.id)}${selectField('نوع الحركة','type',[{value:'in',label:'إضافة للمخزون'},{value:'out',label:'صرف من المخزون'}],'in')}${field('الكمية','qty',1,'number','min="1" step="1"')}${field('ملاحظات','notes','','text')}</form>`,`<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">تسجيل الحركة</button>`);$('#saveEntity').onclick=async()=>{const v=Object.fromEntries(new FormData($('#entityForm')).entries());const p=products.find(x=>x.id===v.productId),qty=Number(v.qty);if(!p||qty<=0)return toast('راجع بيانات الحركة',true);if(v.type==='out'&&qty>Number(p.stock||0)&&!state.data.settings.allowNegativeStock)return toast('الكمية أكبر من المخزون المتاح',true);p.stock=Math.max(0,Number(p.stock||0)+(v.type==='in'?qty:-qty));state.data.movements.push({id:id('movement'),productId:p.id,type:v.type,qty,notes:v.notes,date:new Date().toISOString()});closeModal();await persist('تم تسجيل حركة المخزون');render();};}
   function reservationForm(reservationId){const r=state.data.reservations.find(x=>x.id===reservationId)||{name:'',phone:'',date:todayISO(),time:'19:00',guests:2,notes:''};modal(reservationId?'تعديل الحجز':'حجز جديد',`<form id="entityForm" class="form-grid">${field('اسم العميل','name',r.name)}${field('رقم الهاتف','phone',r.phone)}${field('تاريخ الحجز','date',r.date,'date')}${field('الوقت','time',r.time,'time')}${field('عدد الأشخاص','guests',r.guests,'number','min="1"')}${field('ملاحظات','notes',r.notes)}</form>`,`<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ الحجز</button>`);$('#saveEntity').onclick=async()=>{const v=Object.fromEntries(new FormData($('#entityForm')).entries());if(!v.name.trim()||!v.date||!v.time)return toast('أكمل بيانات الحجز',true);Object.assign(r,{...v,guests:Number(v.guests||1)});if(!reservationId)state.data.reservations.push({...r,id:id('reservation')});closeModal();await persist('تم حفظ الحجز');render();};}
   function customerForm(customerId){const c=state.data.customers.find(x=>x.id===customerId)||{name:'',phone:'',notes:''};modal(customerId?'تعديل العميل':'إضافة عميل',`<form id="entityForm" class="form-grid">${field('اسم العميل','name',c.name)}${field('رقم الهاتف','phone',c.phone)}<label class="field full"><span>ملاحظات</span><textarea name="notes" rows="3">${esc(c.notes||'')}</textarea></label></form>`,`<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ العميل</button>`);$('#saveEntity').onclick=async()=>{const v=Object.fromEntries(new FormData($('#entityForm')).entries());if(!v.name.trim())return toast('اكتب اسم العميل',true);Object.assign(c,v);if(!customerId)state.data.customers.push({...c,id:id('customer')});closeModal();await persist('تم حفظ العميل');render();};}
-  function expenseForm(){modal('تسجيل مصروف',`<form id="entityForm" class="form-grid">${field('بند المصروف','title','','text')}${field('التصنيف','category','تشغيل')}${field('التاريخ','date',todayISO(),'date')}${field('المبلغ','amount','','number','min="0" step="0.01"')}<label class="field full"><span>ملاحظات</span><textarea name="notes" rows="2"></textarea></label></form>`,`<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ المصروف</button>`);$('#saveEntity').onclick=async()=>{const v=Object.fromEntries(new FormData($('#entityForm')).entries());if(!v.title.trim()||Number(v.amount)<=0)return toast('أكمل بيانات المصروف',true);state.data.expenses.push({...v,id:id('expense'),amount:Number(v.amount)});closeModal();await persist('تم تسجيل المصروف');render();};}
+  function expenseForm(){
+    modal('تسجيل مصروف',
+      '<form id="entityForm" class="form-grid">'+
+      field('بند المصروف','title','','text')+
+      field('التصنيف','category','تشغيل')+
+      field('التاريخ','date',todayISO(),'date')+
+      field('المبلغ','amount','','number','min="0.01" step="0.01"')+
+      selectField('الخزينة','walletId',advOptions(state.data.wallets),state.data.wallets[0]?.id||'')+
+      '<label class="field full"><span>ملاحظات</span><textarea name="notes" rows="2"></textarea></label></form>',
+      '<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ المصروف</button>');
+    $('#saveEntity').onclick=async()=>{
+      const v=Object.fromEntries(new FormData($('#entityForm')).entries());
+      const amount=Number(v.amount),wallet=state.data.wallets.find(x=>x.id===v.walletId);
+      if(!v.title?.trim()||amount<=0||!wallet)return toast('أكمل بيانات المصروف واختر الخزينة',true);
+      if(amount>Number(wallet.balance||0))return toast('رصيد الخزينة لا يكفي لتسجيل المصروف',true);
+      wallet.balance=Number(wallet.balance||0)-amount;
+      const createdAt=new Date().toISOString();
+      state.data.expenses.push({...v,id:id('expense'),amount,createdAt});
+      state.data.walletTransactions.push({id:id('wallet-tx'),walletId:wallet.id,kind:'withdraw',amount,reason:'مصروف: '+v.title,createdAt});
+      closeModal();await persist('تم تسجيل المصروف وخصمه من الخزينة');render();
+    };
+  }
   function staffForm(staffId){const e=state.data.employees.find(x=>x.id===staffId)||{name:'',role:'كاشير',pin:'',active:true};modal(staffId?'تعديل الموظف':'إضافة موظف',`<form id="entityForm" class="form-grid">${field('اسم الموظف','name',e.name)}${selectField('الدور','role',state.data.roles.map(r=>({value:r.name,label:r.name})),e.role||state.data.roles[0]?.name)}${field('كود الموظف','pin',e.pin,'password')}<label class="check-field full"><input type="checkbox" name="active" ${e.active?'checked':''}> حساب نشط</label></form>`,`<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ الموظف</button>`);$('#saveEntity').onclick=async()=>{const f=$('#entityForm'),v=Object.fromEntries(new FormData(f).entries());if(!v.name.trim()||!v.pin.trim())return toast('أدخل الاسم وكود الموظف',true);Object.assign(e,{name:v.name.trim(),role:v.role,pin:v.pin,active:f.elements.active.checked});if(!staffId)state.data.employees.push({...e,id:id('employee')});closeModal();await persist('تم حفظ الموظف');render();};}
 
   function applyDiscountCode(){
