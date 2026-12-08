@@ -89,23 +89,79 @@
     }
   }
   function showLogin(errorText = '') {
-    modalRoot.innerHTML = `<div class="modal-backdrop auth-backdrop"><form id="loginForm" class="modal auth-modal"><div class="modal-head"><h3>تسجيل الدخول إلى سفرة</h3></div><div class="modal-body"><p class="auth-description">استخدم كود الموظف وكلمة المرور المخصصة لك</p><label class="field"><span>كود الدخول</span><input name="code" autocomplete="username" required placeholder="كود الموظف"></label><label class="field"><span>كلمة المرور</span><input name="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور"></label><p class="auth-error" id="loginError">${esc(errorText)}</p><div class="auth-hint">الحساب الافتراضي لأول تشغيل: <b>admin</b> / <b>1001</b></div><button class="btn btn-primary auth-submit" type="submit">دخول</button></div></form></div>`;
+    let selectedRole = 'manager';
+    let activeField = 'code';
+    modalRoot.innerHTML =
+      '<div class="modal-backdrop auth-backdrop">' +
+        '<form id="loginForm" class="modal auth-modal">' +
+          '<div class="mc-login">' +
+            '<div class="mc-role-row">' +
+              '<button type="button" class="mc-role-button" data-login-role="waiter">الويتر</button>' +
+              '<button type="button" class="mc-role-button" data-login-role="cashier">الكاشير</button>' +
+              '<button type="button" class="mc-role-button selected" data-login-role="manager">المدير</button>' +
+            '</div>' +
+            '<div class="mc-brand"><div><span class="mc-brand-master">MASTER</span> <span class="mc-brand-cash">CASH</span></div><p>نظام كاشير وإدارة مطاعم</p></div>' +
+            '<label class="mc-field"><span>اسم المستخدم</span><div class="mc-input-wrap"><span class="mc-input-icon">♙</span><input name="code" autocomplete="username" required placeholder="أدخل اسم المستخدم"><button type="button" class="mc-input-tool" data-focus-field="code" title="لوحة المفاتيح">⌨</button></div></label>' +
+            '<label class="mc-field"><span>كلمة السر</span><div class="mc-input-wrap"><span class="mc-input-icon">▣</span><input name="password" type="password" autocomplete="current-password" required placeholder="••••••"><button type="button" class="mc-input-tool" data-focus-field="password" title="لوحة المفاتيح">⌨</button></div></label>' +
+            '<p class="auth-error mc-login-error" id="loginError">' + esc(errorText) + '</p>' +
+            '<div class="mc-login-actions"><button class="mc-login-submit" type="submit">دخول　↪</button><button class="mc-login-exit" type="button" id="exitLogin">خروج　⇥</button></div>' +
+            '<div class="mc-keypad">' +
+              '<button type="button" data-key="4">4</button><button type="button" data-key="3">3</button><button type="button" data-key="2">2</button><button type="button" data-key="1">1</button>' +
+              '<button type="button" data-key="8">8</button><button type="button" data-key="7">7</button><button type="button" data-key="6">6</button><button type="button" data-key="5">5</button>' +
+              '<button type="button" data-key="clear">C</button><button type="button" data-key="0">0</button><button type="button" data-key="focus-code">الكود</button><button type="button" data-key="9">9</button>' +
+            '</div>' +
+          '</div>' +
+        '</form>' +
+      '</div>';
     const form = $('#loginForm', modalRoot);
+    const codeInput = form.elements.code;
+    const passwordInput = form.elements.password;
+    const focusField = field => {
+      activeField = field;
+      const target = field === 'code' ? codeInput : passwordInput;
+      target.focus();
+      target.dataset.active = 'true';
+      (field === 'code' ? passwordInput : codeInput).dataset.active = 'false';
+    };
+    modalRoot.querySelectorAll('[data-login-role]').forEach(button => {
+      button.addEventListener('click', () => {
+        selectedRole = button.dataset.loginRole;
+        modalRoot.querySelectorAll('[data-login-role]').forEach(item => item.classList.toggle('selected', item === button));
+      });
+    });
+    codeInput.addEventListener('focus', () => { activeField = 'code'; });
+    passwordInput.addEventListener('focus', () => { activeField = 'password'; });
+    modalRoot.querySelectorAll('[data-focus-field]').forEach(button => button.addEventListener('click', () => focusField(button.dataset.focusField)));
+    modalRoot.querySelectorAll('[data-key]').forEach(button => {
+      button.addEventListener('click', () => {
+        const key = button.dataset.key;
+        if (key === 'focus-code') return focusField('code');
+        const target = activeField === 'code' ? codeInput : passwordInput;
+        if (key === 'clear') target.value = '';
+        else target.value += key;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.focus();
+      });
+    });
+    $('#exitLogin', modalRoot).addEventListener('click', () => window.sufra.quit());
     form.onsubmit = async event => {
       event.preventDefault();
-      const button = form.querySelector('button[type="submit"]');
-      button.disabled = true; button.textContent = 'جارٍ التحقق…';
+      const button = form.querySelector('.mc-login-submit');
+      button.disabled = true;
+      button.textContent = 'جارٍ التحقق…';
       try {
-        const user = await window.sufra.login({ code: form.elements.code.value, password: form.elements.password.value });
-        state.currentUser = user; modalRoot.innerHTML = '';
+        const user = await window.sufra.login({ code: codeInput.value, password: passwordInput.value, role: selectedRole });
+        state.currentUser = user;
+        modalRoot.innerHTML = '';
         state.page = 'dashboard';
         await loadAuthenticatedApp();
       } catch (error) {
         $('#loginError', modalRoot).textContent = error.message || 'تعذر تسجيل الدخول';
-        button.disabled = false; button.textContent = 'دخول';
+        button.disabled = false;
+        button.textContent = 'دخول　↪';
       }
     };
-    setTimeout(() => form.elements.code.focus(), 0);
+    focusField('code');
   }
 
   async function persist(message = 'تم الحفظ') {
@@ -200,17 +256,37 @@
   }
 
   function renderDashboard() {
+    const modules = [
+      { page: 'purchases', label: 'المشتريات', icon: '▣', tone: 'blue' },
+      { page: 'inventory', label: 'المخزون', icon: '⬡', tone: 'teal' },
+      { page: 'shifts', label: 'الورديات', icon: '◷', tone: 'purple' },
+      { page: 'couriers', label: 'الدليفري', icon: '♧', tone: 'violet' },
+      { page: 'tables', label: 'الطاولات', icon: '▦', tone: 'green' },
+      { page: 'products', label: 'التكويد', icon: '⬡', tone: 'red' },
+      { page: 'orders', label: 'طلبات اليوم', icon: '▤', tone: 'orange' },
+      { page: 'pos', label: 'المبيعات / الكاشير', icon: '🛒', tone: 'blue' },
+      { action: 'quit-app', label: 'إغلاق البرنامج', icon: '⏻', tone: 'pink' },
+      { page: 'settings', label: 'الإعدادات', icon: '⚙', tone: 'slate' },
+      { page: 'reports', label: 'التقارير', icon: '▥', tone: 'orange' },
+      { page: 'returns', label: 'المرتجعات', icon: '↶', tone: 'rose' },
+      { page: 'expenses', label: 'المصروفات', icon: '▣', tone: 'slate' }
+    ].filter(item => item.action || canAccessPage(item.page));
+    const tiles = modules.map(item =>
+      '<button class="mc-module-card" data-action="' + (item.action || ('go-' + item.page)) + '">' +
+        '<span class="mc-module-icon ' + item.tone + '">' + item.icon + '</span>' +
+        '<b>' + esc(item.label) + '</b>' +
+      '</button>'
+    ).join('');
     const todayOrders = state.data.orders.filter(o => (o.createdAt || '').slice(0, 10) === todayISO() && o.status !== 'canceled');
     const sales = todayOrders.reduce((n, o) => n + orderTotal(o), 0);
     const pending = state.data.orders.filter(o => ['new', 'preparing'].includes(o.status)).length;
-    const lowStock = state.data.products.filter(p => Number(p.stock) <= 5 && p.active !== false).length;
-    const recent = [...state.data.orders].slice(-6).reverse();
-    return `<div class="page-heading"><div><h1>أهلاً بك في سفرة</h1><p>نظرة سريعة على أداء المطعم اليوم</p></div><button class="btn btn-primary" data-action="go-pos">＋ طلب جديد</button></div>
-      <div class="stats-grid">${stat('مبيعات اليوم', money(sales), `${todayOrders.length} فاتورة اليوم`, '↗')}${stat('عدد الطلبات', todayOrders.length, 'طلبات اليوم', '▤')}${stat('طلبات المطبخ', pending, 'تحتاج متابعة', '♨')}${stat('منتجات منخفضة', lowStock, 'راجع المخزون', '⚠')}</div>
-      <div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h3>أحدث الطلبات</h3><p>آخر العمليات المسجلة</p></div>${actionButton('كل الطلبات', 'go-orders', '', 'btn-outline')}</div>
-      ${recent.length ? `<div class="table-wrap"><table><thead><tr><th>رقم الطلب</th><th>الوقت</th><th>النوع</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>${recent.map(o => `<tr><td class="strong">${esc(o.number)}</td><td>${fmtDate(o.createdAt)}</td><td>${esc(o.type === 'dinein' ? tableName(o.tableId) : o.type === 'delivery' ? 'دليفري' : 'سفري')}</td><td>${money(orderTotal(o))}</td><td>${orderStatus(o.status)}</td></tr>`).join('')}</tbody></table></div>` : empty('لا توجد طلبات بعد', 'ابدأ أول عملية بيع من نقطة البيع')}</section>
-      <section class="panel shortcuts"><div class="panel-head"><div><h3>اختصارات سريعة</h3><p>انتقل مباشرة إلى المهام اليومية</p></div></div><div class="shortcut-grid"><button data-action="go-pos"><b>＋</b><span>نقطة البيع</span></button><button data-action="go-kitchen"><b>♨</b><span>شاشة المطبخ</span></button><button data-action="go-products"><b>◈</b><span>إدارة المنيو</span></button><button data-action="go-inventory"><b>▥</b><span>المخزون</span></button></div></section></div>
-      <div class="notice-strip"><span>●</span><div><b>بياناتك محفوظة على هذا الجهاز</b><small>أنشئ نسخة احتياطية بانتظام من صفحة الإعدادات لحماية بيانات المطعم.</small></div><button class="btn btn-outline" data-action="go-settings">النسخ الاحتياطي</button></div>`;
+    return '<div class="mc-dashboard-head"><div><h1>Master Cash</h1><p>نظام إدارة المطاعم</p></div><button class="btn btn-primary" data-action="go-pos">＋ طلب جديد</button></div>' +
+      '<div class="mc-module-grid">' + tiles + '</div>' +
+      '<div class="mc-bottom-stats">' +
+        '<div><span>مبيعات اليوم</span><b>' + money(sales) + '</b></div>' +
+        '<div><span>طلبات اليوم</span><b>' + todayOrders.length + '</b></div>' +
+        '<div><span>طلبات تحتاج متابعة</span><b>' + pending + '</b></div>' +
+      '</div>';
   }
 
 
@@ -336,6 +412,8 @@
     const btn=e.target.closest('[data-action]'); if(!btn)return;
     const action=btn.dataset.action, key=btn.dataset.id;
     if(action==='mobile-stop')return stopMobileAccess();
+    if(action==='quit-app')return window.sufra.quit();
+    if(action.startsWith('go-')){const target=action.slice(3);if(PAGE_PERMISSION[target]!==undefined)return go(target);}
     if(action==='go-pos')return go('pos'); if(action==='go-materials')return go('materials'); if(action==='go-orders')return go('orders'); if(action==='go-kitchen')return go('kitchen'); if(action==='go-products')return go('products'); if(action==='go-inventory')return go('inventory'); if(action==='go-settings')return go('settings');
     if(action==='add-cart') { const p=state.data.products.find(x=>x.id===key); if(!p)return; if((p.addOns||[]).length)return itemAddonsForm(p.id); const line=state.cart.find(x=>x.productId===key&&!x.addOns?.length); if(line)line.qty++;else state.cart.push({cartId:id('line'),productId:p.id,name:p.name,price:Number(p.price),cost:Number(p.cost||0),qty:1,addOns:[]});render();return; }
     if(action==='add-combo'){const combo=state.data.combos.find(x=>x.id===key&&x.active!==false);if(!combo)return;const line=state.cart.find(x=>x.comboId===key);if(line)line.qty++;else state.cart.push({cartId:id('line'),comboId:combo.id,name:combo.name,price:Number(combo.price||0),cost:combo.items.reduce((n,it)=>n+Number(state.data.products.find(p=>p.id===it.productId)?.cost||0)*Number(it.quantity||0),0),qty:1,comboItems:combo.items.map(it=>({...it}))});render();return;}
