@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const http = require('http');
+const https = require('https');
 const os = require('os');
 
 const PRODUCT = 'Sufra POS';
@@ -13,6 +14,8 @@ let backupDir;
 const sessions = new Map();
 const failedLogins = new Map();
 let mobileServer = null;
+let remoteSyncTimer = null;
+let remoteSyncRunning = false;
 let mobilePort = 17777;
 const mobileTokens = new Map();
 const mobileLoginFailures = new Map();
@@ -106,6 +109,128 @@ function ensurePathOnly() {
   }
 }
 
+ 
+const REMOTE_LOG_TYPES = new Set(['manager-add','manager-password','product-add','product-edit','product-delete','order-edit','order-cancel']);
+function readRemoteControlConfig() {
+  try {
+    const file = path.join(dataDirectory(), 'remote-control.json');
+    const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const serverUrl = String(config.serverUrl || '').trim().replace(/\/+$/, '');
+    const clientToken = String(config.clientToken || '').trim();
+    if (!serverUrl || !clientToken) return null;
+    return { serverUrl, clientToken };
+  } catch (_) { return null; }
+}
+function requestRemoteSync(serverUrl, clientToken, payload) {
+  return new Promise((resolve, reject) => {
+    let target;
+    try { target = new URL('/api/client/sync', serverUrl); } catch (_) { return reject(new Error('رابط خادم التحكم غير صحيح')); }
+    if (target.protocol !== 'https:') return reject(new Error('اتصال التحكم يجب أن يستخدم HTTPS'));
+    const body = Buffer.from(JSON.stringify(payload));
+    const request = https.request(target, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + clientToken,
+        'Content-Type': 'application/json',
+        'Content-Length': body.length
+      },
+      timeout: 12000
+    }, response => {
+      let text = '';
+      response.on('data', chunk => { text += chunk.toString('utf8'); if (text.length > 1024 * 1024) request.destroy(new Error('استجابة خادم التحكم كبيرة جدًا')); });
+      response.on('end', () => {
+        let result;
+        try { result = JSON.parse(text || '{}'); } catch (_) { return reject(new Error('استجابة خادم التحكم غير مفهومة')); }
+        if (response.statusCode < 200 || response.statusCode >= 300) return reject(new Error(result.error || 'فشلت مزامنة التحكم (' + response.statusCode + ')'));
+        resolve(result);
+      });
+    });
+    request.on('timeout', () => request.destroy(new Error('انتهت مهلة الاتصال بخادم التحكم')));
+    request.on('error', reject);
+    request.end(body);
+  });
+}
+function managerSnapshot(data) {
+  const manager = (data.employees || []).find(item => item.id === 'e-admin') ||
+    (data.employees || []).find(item => item.role === 'مدير' || item.role === 'manager');
+  if (!manager || !manager.passwordHash || !manager.passwordSalt) return null;
+  return {
+    id: 'e-admin',
+    name: String(manager.name || 'المدير'),
+    code: String(manager.code || manager.login || 'admin'),
+    active: manager.active !== false,
+    passwordSalt: String(manager.passwordSalt),
+    passwordHash: String(manager.passwordHash)
+  };
+}
+function applyRemoteManager(data, remoteManager) {
+  if (!remoteManager) return false;
+  if (!Array.isArray(data.employees)) data.employees = [];
+  let manager = data.employees.find(item => item.id === 'e-admin');
+  if (!manager) {
+    manager = { id: 'e-admin', role: 'مدير' };
+    data.employees.unshift(manager);
+  }
+  const changed = manager.name !== remoteManager.name ||
+    (manager.code || manager.login) !== remoteManager.code ||
+    manager.active !== remoteManager.active ||
+    manager.passwordSalt !== remoteManager.passwordSalt ||
+    manager.passwordHash !== remoteManager.passwordHash;
+  Object.assign(manager, {
+    id: 'e-admin',
+    name: remoteManager.name,
+    code: remoteManager.code,
+    role: 'مدير',
+    active: remoteManager.active !== false,
+    passwordSalt: remoteManager.passwordSalt,
+    passwordHash: remoteManager.passwordHash
+  });
+  delete manager.pin;
+  delete manager.password;
+  delete manager.login;
+  return changed;
+}
+async function syncRemoteControl() {
+  if (remoteSyncRunning) return;
+  const config = readRemoteControlConfig();
+  if (!config) return;
+  remoteSyncRunning = true;
+  try {
+    const data = readData();
+    if (!Array.isArray(data.auditLog)) data.auditLog = [];
+    const manager = managerSnapshot(data);
+    if (!manager) return;
+    const logs = data.auditLog.filter(item => item && REMOTE_LOG_TYPES.has(item.type)).slice(-100);
+    const revision = Math.max(0, Math.trunc(Number(data.remoteManagerRevision || 0)));
+    const result = await requestRemoteSync(config.serverUrl, config.clientToken, {
+      managerRevision: revision,
+      manager,
+      logs
+    });
+    const managerChanged = applyRemoteManager(data, result.manager);
+    const previousRevision = Number(data.remoteManagerRevision || 0);
+    data.remoteManagerRevision = Math.max(0, Math.trunc(Number(result.managerRevision || previousRevision)));
+    const accepted = new Set(Array.isArray(result.acceptedLogIds) ? result.acceptedLogIds : []);
+    let logsChanged = false;
+    for (const item of data.auditLog) {
+      if (accepted.has(item.id) && !item.remoteSynced) { item.remoteSynced = true; logsChanged = true; }
+    }
+    if (managerChanged || previousRevision !== data.remoteManagerRevision || logsChanged) writeData(data);
+    if (managerChanged) {
+      const primary = data.employees.find(item => item.id === 'e-admin');
+      if (primary && primary.active === false) {
+        for (const [webContentsId, staffId] of sessions.entries()) if (staffId === 'e-admin') sessions.delete(webContentsId);
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('remote:manager-updated', { active: !!(primary && primary.active !== false), name: primary && primary.name || 'المدير' });
+      }
+    }
+  } catch (error) {
+    console.warn('[remote-control] ' + (error.message || error));
+  } finally {
+    remoteSyncRunning = false;
+  }
+}
 
 function permissionsFor(staff, data) {
   if (!staff) return [];
@@ -441,7 +566,21 @@ ipcMain.handle('data:save', (event, data) => {
       }
     }
   }
-  return writeData(data);
+  const latest = readData();
+  const latestRevision = Number(latest.remoteManagerRevision || 0);
+  const incomingRevision = Number(data.remoteManagerRevision || 0);
+  if (latestRevision > incomingRevision) {
+    const latestManager = latest.employees.find(item => item.id === 'e-admin');
+    const incomingIndex = (data.employees || []).findIndex(item => item.id === 'e-admin');
+    if (latestManager) {
+      if (incomingIndex >= 0) data.employees[incomingIndex] = latestManager;
+      else data.employees.unshift(latestManager);
+    }
+    data.remoteManagerRevision = latestRevision;
+  }
+  const saved = writeData(data);
+  setTimeout(() => syncRemoteControl().catch(() => {}), 0);
+  return saved;
 });
 ipcMain.handle('backup:create', async (event, password) => {
   if (!canManageMobile(sessionUser(event))) throw new Error('النسخ الاحتياطي للمدير أو من لديه صلاحية الإعدادات');
@@ -516,12 +655,14 @@ ipcMain.handle('app:print', async (event, options = {}) => {
   }
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   ensureStorage();
+  await syncRemoteControl();
   createWindow();
+  remoteSyncTimer = setInterval(() => syncRemoteControl().catch(() => {}), 60_000);
   const savedSettings = readData().settings || {};
   if (savedSettings.mobileEnabled) startMobileServer(savedSettings.mobilePort || 17777).catch(() => {});
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
-app.on('before-quit', () => { if (mobileServer) { try { mobileServer.close(); } catch (_) {} mobileServer = null; } mobileTokens.clear(); });
+app.on('before-quit', () => { if (remoteSyncTimer) clearInterval(remoteSyncTimer); if (mobileServer) { try { mobileServer.close(); } catch (_) {} mobileServer = null; } mobileTokens.clear(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
