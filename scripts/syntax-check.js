@@ -20,13 +20,15 @@ for (const relative of files) {
 const app = read('web/app.js');
 const html = read('web/index.html');
 const preload = read('electron/preload.js');
-const mapMatch = app.match(/const map = \{\s*dashboard\s*:[\s\S]*?\};/);
-if (!mapMatch) {
+const dispatchStart = app.indexOf('const map = { dashboard:');
+const dispatchEnd = dispatchStart >= 0 ? app.indexOf('};', dispatchStart) : -1;
+const mapSource = dispatchStart >= 0 && dispatchEnd > dispatchStart ? app.slice(dispatchStart, dispatchEnd + 2) : '';
+if (!mapSource) {
   failed = true;
   console.error('FAIL: page renderer map was not found.');
 } else {
   const renderers = new Map();
-  for (const match of mapMatch[1].matchAll(/([A-Za-z0-9_]+)\s*:\s*(render[A-Za-z0-9_]+)/g)) {
+  for (const match of mapSource.matchAll(/([A-Za-z0-9_]+)\s*:\s*(render[A-Za-z0-9_]+)/g)) {
     renderers.set(match[1], match[2]);
   }
   const pages = [...html.matchAll(/data-page="([^"]+)"/g)].map(match => match[1]);
@@ -49,7 +51,8 @@ if (!mapMatch) {
   }
 }
 
-const exposed = new Set([...preload.matchAll(/^\s{2}([A-Za-z0-9_]+):\s*\(/gm)].map(match => match[1]));
+const exposeBody = preload.match(/exposeInMainWorld\('sufra',\s*\{([\s\S]*?)\}\);/);
+const exposed = new Set(exposeBody ? [...exposeBody[1].matchAll(/(?:^|,|\\n)\\s*([A-Za-z0-9_]+)\\s*:/g)].map(match => match[1]) : []);
 const used = new Set([...app.matchAll(/window\.sufra\.([A-Za-z0-9_]+)/g)].map(match => match[1]));
 for (const api of used) {
   if (!exposed.has(api)) {
