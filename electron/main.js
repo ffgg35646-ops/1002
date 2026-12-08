@@ -190,11 +190,22 @@ ipcMain.handle('backup:restore', async event => {
 });
 ipcMain.handle('app:show-data-folder', event => {
   if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً'); ensureStorage(); shell.openPath(path.dirname(dataFile)); return { ok: true }; });
-ipcMain.handle('app:print', (event) => {
+ipcMain.handle('printers:list', async event => {
+  if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً');
+  if (!mainWindow) return [];
+  const printers = await mainWindow.webContents.getPrintersAsync();
+  return printers.map(printer => ({ name: printer.name, displayName: printer.displayName || printer.name, isDefault: !!printer.isDefault, status: printer.status }));
+});
+ipcMain.handle('app:print', (event, options = {}) => {
   if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً');
   return new Promise(resolve => {
-  if (!mainWindow) return resolve({ ok: false });
-  mainWindow.webContents.print({ silent: false, printBackground: true }, (success, failureReason) => resolve({ ok: success, reason: failureReason || '' }));
+    if (!mainWindow) return resolve({ ok: false, reason: 'نافذة البرنامج غير متاحة' });
+    const printerName = String(options.printerName || '').trim();
+    const copies = Math.max(1, Math.min(10, Math.trunc(Number(options.copies) || 1)));
+    const settings = { silent: !!options.silentPrint && !!printerName, printBackground: true, copies };
+    if (settings.silent) settings.deviceName = printerName;
+    if (['A4', 'A5', 'Letter', 'Legal', 'Tabloid'].includes(options.paperSize)) settings.pageSize = options.paperSize;
+    mainWindow.webContents.print(settings, (success, failureReason) => resolve({ ok: success, reason: failureReason || '' }));
   });
 });
 
