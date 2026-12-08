@@ -7,8 +7,8 @@
   const id = prefix => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const fmtDate = value => value ? new Date(value).toLocaleString('ar-EG') : '—';
-  const state = { page: 'dashboard', data: null, category: 'all', cart: [], cartType: 'takeaway', cartTable: '', discount: 0, discountCode:'', search: '' };
-  const titles = { dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير', paymentsReport:'تقرير المدفوعات', refundsReport:'تقرير المرتجعات' };
+  const state = { page: 'dashboard', data: null, currentUser: null, category: 'all', cart: [], cartType: 'takeaway', cartTable: '', cartCaptain: '', discount: 0, discountCode:'', search: '' };
+  const titles = { captains: 'الكباتن وحساباتهم', dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير', paymentsReport:'تقرير المدفوعات', refundsReport:'تقرير المرتجعات' };
   const page = $('#page');
   const modalRoot = $('#modalRoot');
 
@@ -20,13 +20,73 @@
     $('#nav').addEventListener('click', e => { const btn = e.target.closest('[data-page]'); if (btn) go(btn.dataset.page); });
     $('#quickBackup').addEventListener('click', makeBackup);
     modalRoot.addEventListener('click', e => { if (e.target.matches('[data-close-modal]')) closeModal(); });
+    state.currentUser = await window.sufra.currentUser();
+    if (!state.currentUser) { page.innerHTML = '<div class="empty"><b>تسجيل الدخول مطلوب</b></div>'; showLogin(); return; }
+    updateUserHeader(); applyAccess();
     await render();
   }
+
+  const PAGE_PERMISSION = {
+    dashboard:'dashboard', pos:'pos', kitchen:'kitchen', orders:'orders',
+    tables:'tables', products:'products', combos:'products', inventory:'inventory',
+    reservations:'reservations', customers:'customers', reports:'reports', expenses:'expenses',
+    staff:'roles', roles:'roles', settings:'settings', shifts:'shifts', purchases:'purchases',
+    materials:'materials', couriers:'couriers', returns:'returns', payments:'payments',
+    payroll:'payroll', discounts:'discounts', accounts:'accounts', costing:'products',
+    sales:'reports', deleted:'roles', paymentsReport:'reports', refundsReport:'reports', captains:'captains'
+  };
+  function canAccessPage(name) {
+    if (!state.currentUser) return false;
+    const permissions = state.currentUser.permissions || [];
+    return state.currentUser.isManager || permissions.includes('all') || permissions.includes(PAGE_PERMISSION[name] || name);
+  }
+  function applyAccess() {
+    $('.nav-item').forEach(button => { button.hidden = !canAccessPage(button.dataset.page); });
+    if (!canAccessPage(state.page)) {
+      const next = $('.nav-item').find(button => !button.hidden);
+      if (next) state.page = next.dataset.page;
+    }
+  }
+  function updateUserHeader() {
+    const chip = $('.user-chip');
+    if (chip && state.currentUser) chip.innerHTML = '<div class="avatar">'+esc((state.currentUser.name || 'م').slice(0,1))+'</div><div><b>'+esc(state.currentUser.name)+'</b><small>'+esc(state.currentUser.role || 'موظف')+'</small></div>';
+    const actions = $('.top-actions');
+    if (actions && state.currentUser && !$('#logoutButton')) {
+      const button = document.createElement('button');
+      button.id = 'logoutButton'; button.className = 'btn btn-outline logout-button'; button.textContent = 'تسجيل الخروج';
+      button.addEventListener('click', async () => {
+        await window.sufra.logout(); state.currentUser = null; modalRoot.innerHTML = ''; showLogin();
+      });
+      actions.appendChild(button);
+    }
+  }
+  function showLogin(errorText = '') {
+    modalRoot.innerHTML = `<div class="modal-backdrop auth-backdrop"><form id="loginForm" class="modal auth-modal"><div class="modal-head"><h3>تسجيل الدخول إلى سفرة</h3></div><div class="modal-body"><p class="auth-description">استخدم كود الموظف وكلمة المرور المخصصة لك</p><label class="field"><span>كود الدخول</span><input name="code" autocomplete="username" required placeholder="كود الموظف"></label><label class="field"><span>كلمة المرور</span><input name="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور"></label><p class="auth-error" id="loginError">${esc(errorText)}</p><div class="auth-hint">الحساب الافتراضي لأول تشغيل: <b>admin</b> / <b>1001</b></div><button class="btn btn-primary auth-submit" type="submit">دخول</button></div></form></div>`;
+    const form = $('#loginForm', modalRoot);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true; button.textContent = 'جارٍ التحقق…';
+      try {
+        const user = await window.sufra.login({ code: form.elements.code.value, password: form.elements.password.value });
+        state.currentUser = user; modalRoot.innerHTML = ''; updateUserHeader(); applyAccess();
+        const first = $('.nav-item').find(item => !item.hidden);
+        state.page = canAccessPage('dashboard') ? 'dashboard' : (first ? first.dataset.page : 'pos');
+        await render();
+      } catch (error) {
+        $('#loginError', modalRoot).textContent = error.message || 'تعذر تسجيل الدخول';
+        button.disabled = false; button.textContent = 'دخول';
+      }
+    };
+    setTimeout(() => form.elements.code.focus(), 0);
+  }
+
   async function persist(message = 'تم الحفظ') {
-    try { await window.sufra.save(state.data); toast(message); }
+    try { await window.sufra.save(state.data); state.currentUser = await window.sufra.currentUser(); updateUserHeader(); applyAccess(); toast(message); }
     catch (error) { toast('تعذر الحفظ: ' + error.message, true); }
   }
   function go(name) {
+    if (!canAccessPage(name)) return toast('لا تملك صلاحية الدخول إلى هذه الشاشة', true);
     state.page = name; state.search = '';
     $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === name));
     $('#pageTitle').textContent = titles[name] || name;
@@ -56,9 +116,9 @@
   function actionButton(text, action, idValue, cls = 'btn-light') { return `<button class="btn ${cls}" data-action="${action}" data-id="${esc(idValue)}">${text}</button>`; }
 
   async function render() {
-    if (!state.data) return;
+    if (!state.data || !state.currentUser) return;
     $('#pageTitle').textContent = titles[state.page];
-    const map = { dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos, costing:renderCosting, deleted:renderDeleted, sales:renderSales, paymentsReport:renderPaymentsReport, refundsReport:renderRefundsReport };
+    const map = { captains: renderCaptains, dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos, costing:renderCosting, deleted:renderDeleted, sales:renderSales, paymentsReport:renderPaymentsReport, refundsReport:renderRefundsReport };
     page.innerHTML = (map[state.page] || renderDashboard)();
     bindPage();
   }
@@ -224,6 +284,7 @@
     if(action==='add-purchase')return purchaseForm();
     if(action==='add-material')return materialForm();
     if(action==='adjust-material')return materialAdjustmentForm(key);
+    if(action==='add-captain')return captainForm();if(action==='edit-captain')return captainForm(key);if(action==='toggle-captain'){const c=state.data.captains.find(x=>x.id===key);if(c){c.active=c.active===false;await persist('تم تحديث حالة الكابتن');render();}return;}
     if(action==='add-courier')return courierForm();
     if(action==='assign-delivery')return assignDeliveryForm(key);
     if(action==='add-return')return returnForm();
@@ -345,7 +406,20 @@
       closeModal();await persist('تم تسجيل المصروف وخصمه من الخزينة');render();
     };
   }
-  function staffForm(staffId){const e=state.data.employees.find(x=>x.id===staffId)||{name:'',role:'كاشير',pin:'',active:true};modal(staffId?'تعديل الموظف':'إضافة موظف',`<form id="entityForm" class="form-grid">${field('اسم الموظف','name',e.name)}${selectField('الدور','role',state.data.roles.map(r=>({value:r.name,label:r.name})),e.role||state.data.roles[0]?.name)}${field('كود الموظف','pin',e.pin,'password')}<label class="check-field full"><input type="checkbox" name="active" ${e.active?'checked':''}> حساب نشط</label></form>`,`<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ الموظف</button>`);$('#saveEntity').onclick=async()=>{const f=$('#entityForm'),v=Object.fromEntries(new FormData(f).entries());if(!v.name.trim()||!v.pin.trim())return toast('أدخل الاسم وكود الموظف',true);Object.assign(e,{name:v.name.trim(),role:v.role,pin:v.pin,active:f.elements.active.checked});if(!staffId)state.data.employees.push({...e,id:id('employee')});closeModal();await persist('تم حفظ الموظف');render();};}
+  function staffForm(staffId){
+    const e=state.data.employees.find(x=>x.id===staffId)||{name:'',code:'',role:'كاشير',pin:'',active:true};
+    const body=field('اسم الموظف','name',e.name)+selectField('الدور','role',state.data.roles.map(r=>({value:r.name,label:r.name})),e.role||state.data.roles[0]?.name)+field('كود الدخول','code',e.code||'')+field('كلمة المرور الجديدة (اتركها فارغة للإبقاء)','pin','','password','placeholder="اتركها فارغة للإبقاء"')+'<label class="check-field full"><input type="checkbox" name="active" '+(e.active!==false?'checked':'')+'> حساب نشط</label>';
+    modal(staffId?'تعديل الموظف':'إضافة موظف', '<form id="entityForm" class="form-grid">'+body+'</form>','<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ الموظف</button>');
+    $('#saveEntity').onclick=async()=>{
+      const f=$('#entityForm'),v=Object.fromEntries(new FormData(f).entries());
+      if(!v.name.trim()||!v.code.trim()||(!staffId&&!v.pin.trim()))return toast('أدخل الاسم وكود الدخول وكلمة المرور للموظف الجديد',true);
+      if(state.data.employees.some(x=>x.id!==staffId&&String(x.code||'').toLowerCase()===v.code.trim().toLowerCase()))return toast('كود الدخول مستخدم لموظف آخر',true);
+      Object.assign(e,{name:v.name.trim(),code:v.code.trim(),role:v.role,active:f.elements.active.checked});
+      if(v.pin.trim())e.pin=v.pin.trim();
+      if(!staffId)state.data.employees.push({...e,id:id('employee')});
+      closeModal();await persist('تم حفظ الموظف');render();
+    };
+  }
 
   function applyDiscountCode(){
     const value=$('#discountCodeInput')?.value?.trim().toUpperCase();if(!value)return toast('اكتب كود الخصم أولاً',true);
@@ -380,7 +454,7 @@
 
 
   function ensureAdvancedData() {
-    ['suppliers','purchases','rawMaterials','couriers','returns','shifts','paymentMethods','wallets','walletTransactions','attendance','payroll','discounts','roles','customerReceipts','supplierPayments','halls','combos','recipes','deletedRecords','auditLog','installments'].forEach(k=>{if(!Array.isArray(state.data[k]))state.data[k]=[];});
+    ['suppliers','purchases','rawMaterials','couriers','captains','returns','shifts','paymentMethods','wallets','walletTransactions','attendance','payroll','discounts','roles','customerReceipts','supplierPayments','halls','combos','recipes','deletedRecords','auditLog','installments'].forEach(k=>{if(!Array.isArray(state.data[k]))state.data[k]=[];});
     if(!state.data.halls.length)state.data.halls=[{id:'hall-main',name:'الصالة الرئيسية'}];
     state.data.tables.forEach(t=>{if(!t.hallId)t.hallId=state.data.halls[0]?.id||'';});
     if(!state.data.paymentMethods.length)state.data.paymentMethods=[{id:'pm-cash',name:'نقدي',kind:'cash',active:true},{id:'pm-card',name:'بطاقة',kind:'card',active:true},{id:'pm-wallet',name:'محفظة',kind:'wallet',active:true}];
@@ -508,16 +582,47 @@
     advModal('إضافة خصم',field('اسم العرض','name')+field('كود الخصم','code')+selectField('النوع','kind',[{value:'percent',label:'نسبة مئوية'},{value:'fixed',label:'مبلغ ثابت'}],'percent')+field('القيمة','value','10','number','min="0.01" step="0.01"')+field('تاريخ البداية','startDate',todayISO(),'date')+field('تاريخ النهاية','endDate','','date'),'حفظ الخصم',v=>{const n=Number(v.value);if(!v.name||!v.name.trim()||n<=0||(v.kind==='percent'&&n>100))return toast('تحقق من بيانات الخصم',true),false;state.data.discounts.push({...v,id:id('discount'),value:n,active:true});});
   }
 
+
+  function renderCaptains() {
+    const rows=state.data.captains.map(c=>{
+      const tableIds=c.tableIds||[];
+      const orders=state.data.orders.filter(o=>(o.type==='dinein'||o.type==='dine_in')&&tableIds.includes(o.tableId)&&o.status!=='canceled');
+      const total=orders.reduce((n,o)=>n+Number(o.total||0),0);
+      const tableNames=tableIds.map(tid=>state.data.tables.find(t=>t.id===tid)?.name||'').filter(Boolean).join('، ');
+      return '<tr><td class="strong">'+esc(c.name)+'</td><td>'+esc(c.phone||'—')+'</td><td>'+esc(tableNames||'بدون طاولات ثابتة')+'</td><td>'+orders.length+'</td><td>'+money(total)+'</td><td><span class="status '+(c.active===false?'red':'green')+'">'+(c.active===false?'غير نشط':'نشط')+'</span></td><td class="actions">'+actionButton('تعديل','edit-captain',c.id)+actionButton(c.active===false?'تنشيط':'إيقاف','toggle-captain',c.id)+'</td></tr>';
+    });
+    const totalOrders=state.data.orders.filter(o=>(o.type==='dinein'||o.type==='dine_in')&&o.status!=='canceled');
+    return '<div class="page-heading"><div><h1>الكباتن وحساباتهم</h1><p>تكويد الكباتن وربط الطاولات الثابتة ومراجعة حساب كل كابتن</p></div><button class="btn btn-primary" data-action="add-captain">＋ كابتن جديد</button></div>'+
+      '<div class="stats-grid three">'+stat('عدد الكباتن',state.data.captains.length,'كل الحسابات المسجلة','♙')+stat('طلبات الصالة',totalOrders.length,'الطلبات غير الملغاة','▤')+stat('إجمالي الصالة',money(totalOrders.reduce((n,o)=>n+Number(o.total||0),0)),'إجمالي الطلبات المرتبطة بالطاولات','↗')+'</div>'+
+      '<section class="panel"><div class="panel-head"><div><h3>حسابات الكباتن</h3><p>عدد الطلبات وإجماليها حسب الطاولات الثابتة</p></div></div>'+advTable(['الكابتن','الهاتف','الطاولات الثابتة','الطلبات','الإجمالي','الحالة','الإجراءات'],rows)+'</section>';
+  }
+  function captainForm(captainId) {
+    const captain=state.data.captains.find(x=>x.id===captainId)||{name:'',phone:'',notes:'',active:true,tableIds:[]};
+    const selected=new Set(captain.tableIds||[]);
+    const tableChecks=state.data.tables.map(t=>{
+      const occupiedBy=state.data.captains.find(c=>c.id!==captainId&&(c.tableIds||[]).includes(t.id)&&c.active!==false);
+      return '<label class="check-field"><input type="checkbox" name="captainTable" value="'+esc(t.id)+'" '+(selected.has(t.id)?'checked':'')+(occupiedBy?' disabled':'')+'> '+esc(t.name)+(occupiedBy?' — مع '+esc(occupiedBy.name):'')+'</label>';
+    }).join('');
+    const body=field('اسم الكابتن','name',captain.name)+field('رقم الهاتف','phone',captain.phone||'')+field('ملاحظات','notes',captain.notes||'')+'<div class="form-section-title full">الطاولات الثابتة</div><div class="permission-grid full">'+tableChecks+'</div><label class="check-field full"><input type="checkbox" name="active" '+(captain.active!==false?'checked':'')+'> حساب نشط</label>';
+    advancedModal(captainId?'تعديل بيانات الكابتن':'إضافة كابتن جديد',body,'حفظ الكابتن',(v,form)=>{
+      if(!v.name||!v.name.trim())return toast('اكتب اسم الكابتن',true),false;
+      const tableIds=Array.from(form.querySelectorAll('input[name="captainTable"]:checked')).map(x=>x.value);
+      Object.assign(captain,{name:v.name.trim(),phone:v.phone||'',notes:v.notes||'',tableIds,active:form.elements.active.checked});
+      if(captainId)Object.assign(state.data.captains.find(x=>x.id===captainId),captain);
+      else state.data.captains.push({...captain,id:id('captain')});
+    });
+  }
+
   const rolePermissionOptions=[
     ['dashboard','لوحة الرئيسية'],['pos','نقطة البيع'],['kitchen','المطبخ'],['orders','الطلبات والفواتير'],
     ['tables','الطاولات والصالات'],['products','المنتجات والمنيو'],['inventory','المخزون'],['reservations','الحجوزات'],
     ['customers','العملاء'],['accounts','الحسابات والتحصيل'],['purchases','المشتريات والموردون'],['materials','المواد الخام والوصفات'],
     ['couriers','الدليفري والطيارون'],['returns','المرتجعات'],['payments','طرق الدفع والخزينة'],['shifts','الورديات'],
     ['reports','التقارير'],['expenses','المصروفات'],['payroll','الحضور والمرتبات'],['discounts','الخصومات والعروض'],
-    ['roles','الأدوار والصلاحيات'],['settings','الإعدادات والنسخ']
+    ['roles','الأدوار والصلاحيات'],['captains','الكباتن وحساباتهم'],['settings','الإعدادات والنسخ']
   ];
   function renderRoles(){
-    const rows=state.data.roles.map(r=>'<tr><td class="strong">'+esc(r.name)+'</td><td>'+(r.permissions||[]).length+' صلاحية</td><td>'+state.data.employees.filter(e=>e.role===r.name).length+'</td><td class="actions">'+actionButton('تعديل الصلاحيات','edit-role',r.id)+(r.id==='role-manager'?'':actionButton('حذف','delete-role',r.id,'btn-danger-light'))+'</td></tr>');
+    const rows=state.data.roles.map(r=>'<tr><td class="strong">'+esc(r.name)+'</td><td>'+(r.permissions||[]).length+' صلاحية</td><td>'+state.data.employees.filter(e=>e.role===r.name).length+'</td><td class="actions">'+actionButton('تعديل الصلاحيات','edit-role',r.id)+(r.id==='role-manager'||r.id==='r-manager'?'':actionButton('حذف','delete-role',r.id,'btn-danger-light'))+'</td></tr>');
     return '<div class="page-heading"><div><h1>الأدوار والصلاحيات</h1><p>تعديل صلاحيات كل دور وربطه بالموظفين</p></div><button class="btn btn-primary" data-action="add-role">＋ دور جديد</button></div><section class="panel">'+advTable(['الدور','الصلاحيات المفعلة','عدد الموظفين',''],rows)+'</section><section class="panel">'+advTable(['الموظف','الدور','الحالة'],state.data.employees.map(e=>'<tr><td>'+esc(e.name)+'</td><td>'+esc(e.role)+'</td><td>'+(e.active?'نشط':'موقوف')+'</td></tr>'))+'</section>';
   }
   function roleForm(roleId){
