@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('sufra', {
   listBackups: () => ipcRenderer.invoke('backup:list'),
   restoreBackup: () => ipcRenderer.invoke('backup:restore'),
   showDataFolder: () => ipcRenderer.invoke('app:show-data-folder'),
+  onMobileOrderUpdated: callback => ipcRenderer.on('mobile:order-updated', (_event, payload) => callback(payload)),
   mobileStatus: () => ipcRenderer.invoke('mobile:status'),
   startMobile: port => ipcRenderer.invoke('mobile:start', port),
   stopMobile: () => ipcRenderer.invoke('mobile:stop'),
