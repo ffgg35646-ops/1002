@@ -164,7 +164,7 @@
       badge.className='status '+(status.running?'green':'gray');
       badge.textContent=status.running?'يعمل':'متوقف';
       info.innerHTML=status.running
-        ? '<b>افتح هذا العنوان من الهاتف المتصل بنفس شبكة المطعم:</b>'+status.urls.map(url=>'<div dir="ltr" style="margin:8px 0"><a href="'+esc(url)+'" target="_blank" rel="noreferrer">'+esc(url)+'/mobile</a></div>').join('')+'<small>الدخول يحتاج كود الموظف وكلمة المرور. لا تشارك الرابط خارج شبكة المطعم.</small>'
+        ? '<b>افتح هذا العنوان من الهاتف المتصل بنفس شبكة المطعم:</b>'+status.urls.map(url=>'<div dir="ltr" style="margin:8px 0"><a href="'+esc(url)+'" target="_blank" rel="noreferrer">'+esc(url)+'</a></div>').join('')+'<small>الدخول يحتاج كود الموظف وكلمة المرور. لا تشارك الرابط خارج شبكة المطعم.</small>'
         : 'الخدمة متوقفة حاليًا. فعّل الخيار ثم اضغط حفظ وتشغيل.';
     } catch(error) {
       badge.className='status red';badge.textContent='تعذر التحقق';
