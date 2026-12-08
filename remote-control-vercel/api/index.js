@@ -74,7 +74,7 @@ async function readBody(req) {
 
 async function getClientsCollection() {
   const uri = String(process.env.MONGODB_URI || '');
-  const database = String(process.env.MONGODB_DB || 'sufra_control');
+  const database = String(process.env.MONGODB_DB || 'sufra_pos_control');
   if (!uri) throw new Error('MONGODB_URI is not configured.');
   if (String(process.env.CONTROL_ADMIN_KEY || '').length < 32) throw new Error('CONTROL_ADMIN_KEY is not configured.');
 
@@ -340,7 +340,7 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'GET' && route === 'health') {
       const collection = await getClientsCollection();
-      await mongoClient.db(String(process.env.MONGODB_DB || 'sufra_control')).command({ ping: 1 });
+      await mongoClient.db(String(process.env.MONGODB_DB || 'sufra_pos_control')).command({ ping: 1 });
       return json(res, 200, { ok: true });
     }
 
