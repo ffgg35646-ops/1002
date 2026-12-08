@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة التحكم في نسخ سفرة</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#17243a;font-family:Tahoma,Arial,sans-serif}
+main{max-width:1050px;margin:32px auto;padding:0 16px}.card{background:#fff;border:1px solid #dce4ef;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 6px 24px #13294b0a}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:0 0 14px}.muted{color:#718096;font-size:13px;line-height:1.7}
+input,button{font:inherit;border-radius:9px;padding:11px 12px}input{border:1px solid #ccd6e3;background:#fff;min-width:0;width:100%}
+button{border:0;background:#2367dc;color:white;cursor:pointer;font-size:13px;font-weight:700}button.secondary{background:#eaf1fc;color:#1c4d99}button.danger{background:#ffe9e9;color:#a62929}
+form{display:grid;grid-template-columns:1fr auto;gap:10px}label{display:block;font-size:12px;color:#58677e;margin:0 0 6px}.field{min-width:0}
+.top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.status{font-size:12px;color:#21633c;background:#e7f8ee;border-radius:30px;padding:7px 11px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:12px 9px;border-bottom:1px solid #edf1f6;text-align:right;vertical-align:middle}th{color:#61718a;font-weight:700}td.actions{display:flex;gap:7px;flex-wrap:wrap}td.actions button{padding:8px 10px}
+.notice{display:none;margin-top:12px;padding:12px;border-radius:10px;background:#edf4ff;color:#164a91;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.7}
+.error{background:#fff0f0;color:#982c2c}.logs{max-height:420px;overflow:auto}
+@media(max-width:720px){form{grid-template-columns:1fr}.table-wrap{overflow:auto}table{min-width:720px}}
+</style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="top"><div><h1>لوحة التحكم في نسخ سفرة</h1><div class="muted">إدارة حساب المدير ومراجعة التغييرات المحددة فقط.</div></div><span class="status">لوحة المالك</span></div>
+    <div class="field" style="margin-top:16px"><label for="adminKey">مفتاح المالك</label><input id="adminKey" type="password" autocomplete="off" placeholder="أدخل مفتاح التحكم الخاص بك"></div>
+    <div class="top" style="margin-top:10px"><button id="loadBtn">تحميل العملاء</button><span class="muted" id="connection">لم يتم الاتصال بعد</span></div>
+    <div id="message" class="notice"></div>
+  </section>
+
+  <section class="card">
+    <h2>إضافة عميل جديد</h2>
+    <form id="newClientForm"><input id="clientName" required maxlength="120" placeholder="اسم المطعم أو العميل"><button type="submit">إنشاء نسخة عميل</button></form>
+    <div class="muted" style="margin-top:8px">بعد الإنشاء سيظهر رمز ربط خاص بهذا العميل مرة واحدة. يوضع في ملف remote-control.json داخل مجلد بيانات نسخة العميل.</div>
+  </section>
+
+  <section class="card">
+    <h2>العملاء المسجلون</h2>
+    <div class="table-wrap"><table><thead><tr><th>العميل</th><th>اسم المدير</th><th>كود المدير</th><th>الحالة</th><th>آخر اتصال</th><th>سجل التعديلات</th><th>الإجراءات</th></tr></thead><tbody id="clients"><tr><td colspan="7" class="muted">اضغط تحميل العملاء.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <div class="top"><h2>سجل التعديلات</h2><span id="logClientName" class="muted"></span></div>
+    <div class="logs table-wrap"><table><thead><tr><th>التاريخ</th><th>المنفذ</th><th>العملية</th><th>المصدر</th></tr></thead><tbody id="logs"><tr><td colspan="4" class="muted">اختر عميلًا لعرض سجله.</td></tr></tbody></table></div>
+  </section>
+</main>
+<script>
+let selectedClient='';
+const $=id=>document.getElementById(id);
+function show(message,error=false){const box=$('message');box.textContent=message;box.className='notice'+(error?' error':'');box.style.display='block';}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function api(path,method='GET',body){
+  const key=$('adminKey').value.trim();if(!key)throw new Error('أدخل مفتاح المالك أولًا');
+  const response=await fetch(path,{method,headers:{'Content-Type':'application/json','X-Control-Key':key},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  const result=await response.json().catch(()=>({error:'استجابة غير مفهومة من الخادم'}));
+  if(!response.ok)throw new Error(result.error||'فشل الطلب');
+  return result;
+}
+async function loadClients(){
+  $('connection').textContent='جارٍ الاتصال...';
+  try{
+    const result=await api('/api/admin/clients');
+    $('connection').textContent='تم الاتصال — '+result.clients.length+' عميل';
+    $('clients').innerHTML=result.clients.length?result.clients.map(c=>'<tr><td><b>'+esc(c.name)+'</b></td><td>'+esc(c.managerName||'لم تتم المزامنة')+'</td><td>'+esc(c.managerCode||'—')+'</td><td>'+(c.managerActive===false?'<span style="color:#b32929">موقوف</span>':c.managerActive===true?'<span style="color:#16834a">نشط</span>':'—')+'</td><td>'+esc(c.lastSeen?new Date(c.lastSeen).toLocaleString('ar-EG'):'لم يتصل بعد')+'</td><td>'+c.logCount+'</td><td class="actions"><button class="secondary" onclick="editManager(\''+c.id+'\')">تعديل المدير</button><button class="secondary" onclick="viewLogs(\''+c.id+'\',\''+esc(c.name).replace(/'/g,'&#39;')+'\')">السجل</button><button class="danger" onclick="showConfig(\''+c.id+'\')">ملف الربط</button></td></tr>').join(''):'<tr><td colspan="7" class="muted">لا يوجد عملاء حتى الآن.</td></tr>';
+  }catch(error){$('connection').textContent='تعذر الاتصال';show(error.message,true);}
+}
+$('loadBtn').onclick=loadClients;
+$('newClientForm').onsubmit=async event=>{
+  event.preventDefault();
+  try{
+    const result=await api('/api/admin/clients','POST',{name:$('clientName').value.trim()});
+    $('clientName').value='';
+    show('تم إنشاء العميل '+result.client.name+'\n\nرمز الربط (احتفظ به؛ لن يظهر مرة أخرى):\n'+result.clientToken+'\n\nملف remote-control.json:\n'+JSON.stringify({serverUrl:location.origin,clientToken:result.clientToken},null,2));
+    await loadClients();
+  }catch(error){show(error.message,true);}
+};
+window.editManager=async id=>{
+  const current=prompt('اسم المدير الجديد');if(current===null)return;
+  const code=prompt('كود دخول المدير الجديد');if(code===null)return;
+  const password=prompt('كلمة مرور المدير الجديدة (اتركها فارغة للإبقاء على الحالية)');if(password===null)return;
+  const active=confirm('اضغط موافق لتفعيل حساب المدير، أو إلغاء لإيقافه.');
+  try{await api('/api/admin/clients/'+id+'/manager','PUT',{name:current,code,password,active});show('تم حفظ بيانات المدير. ستصل للبرنامج عند اتصاله بالإنترنت.');await loadClients();}
+  catch(error){show(error.message,true);}
+};
+window.viewLogs=async(id,name)=>{
+  try{
+    selectedClient=id;$('logClientName').textContent=name;
+    const result=await api('/api/admin/clients/'+id+'/logs');
+    $('logs').innerHTML=result.logs.length?result.logs.map(x=>'<tr><td>'+esc(new Date(x.createdAt).toLocaleString('ar-EG'))+'</td><td>'+esc(x.actor)+'</td><td>'+esc(x.label)+'</td><td>'+esc(x.source==='control'?'لوحة المالك':'جهاز العميل')+'</td></tr>').join(''):'<tr><td colspan="4" class="muted">لا توجد تغييرات مسجلة لهذا العميل.</td></tr>';
+  }catch(error){show(error.message,true);}
+};
+window.showConfig=async id=>{
+  try{
+    const result=await api('/api/admin/clients');
+    const client=result.clients.find(x=>x.id===id);if(!client)throw new Error('العميل غير موجود');
+    show('الرمز السري لا يمكن عرضه مرة أخرى من اللوحة. احتفظ بالرمز الذي ظهر عند إنشاء العميل، أو أنشئ رمز ربط جديدًا من إعدادات الخادم عند الحاجة.');
+  }catch(error){show(error.message,true);}
+};
+</script>
+</body>
+</html>
