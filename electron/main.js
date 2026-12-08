@@ -3,6 +3,8 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const http = require('http');
+const os = require('os');
 
 const PRODUCT = 'Sufra POS';
 let mainWindow;
@@ -10,6 +12,10 @@ let dataFile;
 let backupDir;
 const sessions = new Map();
 const failedLogins = new Map();
+let mobileServer = null;
+let mobilePort = 17777;
+const mobileTokens = new Map();
+const mobileLoginFailures = new Map();
 
 function dataDirectory() {
   const portableDir = process.env.PORTABLE_EXECUTABLE_DIR;
@@ -121,6 +127,161 @@ function verifyStaffPassword(staff, supplied) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
+
+function mobileUrls(port) {
+  const urls = [];
+  const interfaces = os.networkInterfaces();
+  for (const entries of Object.values(interfaces)) {
+    for (const address of (entries || [])) {
+      const family = typeof address.family === 'string' ? address.family : (address.family === 4 ? 'IPv4' : '');
+      if (family === 'IPv4' && !address.internal) urls.push('http://' + address.address + ':' + port + '/mobile');
+    }
+  }
+  return [...new Set(urls)];
+}
+function mobileStatus() {
+  return { running: !!(mobileServer && mobileServer.listening), port: mobilePort, urls: mobileServer && mobileServer.listening ? mobileUrls(mobilePort) : [] };
+}
+function jsonResponse(response, status, data) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  response.end(JSON.stringify(data));
+}
+function readRequestJson(request) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    request.on('data', chunk => {
+      raw += chunk.toString('utf8');
+      if (raw.length > 20000) { reject(new Error('حجم الطلب أكبر من المسموح')); request.destroy(); }
+    });
+    request.on('end', () => {
+      try { resolve(JSON.parse(raw || '{}')); }
+      catch (_) { reject(new Error('بيانات الطلب غير صحيحة')); }
+    });
+    request.on('error', reject);
+  });
+}
+function mobileStaffForToken(request) {
+  const header = String(request.headers.authorization || '');
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const record = mobileTokens.get(token);
+  if (!record || record.expiresAt < Date.now()) { if (token) mobileTokens.delete(token); return null; }
+  const data = readData();
+  const staff = (data.employees || []).find(item => item.id === record.staffId && item.active !== false);
+  if (!staff) { mobileTokens.delete(token); return null; }
+  return { token, staff, data, permissions: permissionsFor(staff, data) };
+}
+function authenticateMobileStaff(code, password, data) {
+  const normalized = String(code || '').trim().toLowerCase();
+  return (data.employees || []).find(item => {
+    if (item.active === false) return false;
+    const aliases = [item.code, item.login, item.username, item.id, item.name].filter(Boolean).map(value => String(value).trim().toLowerCase());
+    if (item.id === 'e-admin') aliases.push('admin');
+    return aliases.includes(normalized) && verifyStaffPassword(item, password);
+  });
+}
+async function handleMobileRequest(request, response) {
+  const url = new URL(request.url, 'http://127.0.0.1');
+  if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/mobile' || url.pathname === '/mobile/')) {
+    try {
+      const html = fs.readFileSync(path.join(app.getAppPath(), 'web', 'mobile.html'));
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      response.end(html); return;
+    } catch (error) { jsonResponse(response, 500, { message: 'ملف واجهة الموبايل غير موجود' }); return; }
+  }
+  if (request.method === 'POST' && url.pathname === '/api/login') {
+    const ip = String(request.socket.remoteAddress || 'unknown');
+    const failure = mobileLoginFailures.get(ip) || { count: 0, lockedUntil: 0 };
+    if (failure.lockedUntil > Date.now()) { jsonResponse(response, 429, { message: 'محاولات دخول كثيرة من هذا الجهاز؛ انتظر 5 دقائق' }); return; }
+    const input = await readRequestJson(request);
+    const data = readData();
+    const staff = authenticateMobileStaff(input.code, input.password, data);
+    if (!staff) {
+      failure.count += 1;
+      if (failure.count >= 5) { failure.count = 0; failure.lockedUntil = Date.now() + 5 * 60_000; }
+      mobileLoginFailures.set(ip, failure);
+      jsonResponse(response, 401, { message: 'كود الدخول أو كلمة المرور غير صحيحة' }); return;
+    }
+    mobileLoginFailures.delete(ip);
+    const permissions = permissionsFor(staff, data);
+    if (!(staff.id === 'e-admin' || permissions.includes('all') || permissions.some(key => ['orders', 'kitchen', 'pos'].includes(key)))) {
+      jsonResponse(response, 403, { message: 'لا توجد لديك صلاحية لاستخدام شاشة الطلبات من الموبايل' }); return;
+    }
+    const token = crypto.randomBytes(32).toString('hex');
+    mobileTokens.set(token, { staffId: staff.id, expiresAt: Date.now() + 8 * 60 * 60_000 });
+    jsonResponse(response, 200, { token, user: { name: staff.name, role: staff.role || '' } }); return;
+  }
+  if (request.method === 'POST' && url.pathname === '/api/logout') {
+    const header = String(request.headers.authorization || '');
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    mobileTokens.delete(token);
+    jsonResponse(response, 200, { ok: true }); return;
+  }
+  const session = mobileStaffForToken(request);
+  if (!session) { jsonResponse(response, 401, { message: 'انتهت الجلسة؛ سجّل الدخول مرة أخرى' }); return; }
+  if (request.method === 'GET' && url.pathname === '/api/orders') {
+    if (!(session.staff.id === 'e-admin' || session.permissions.includes('all') || session.permissions.some(key => ['orders', 'kitchen', 'pos'].includes(key)))) {
+      jsonResponse(response, 403, { message: 'لا تملك صلاحية عرض الطلبات' }); return;
+    }
+    const tables = new Map((session.data.tables || []).map(table => [table.id, table.name]));
+    const orders = [...(session.data.orders || [])].filter(order => order.status !== 'canceled' && order.status !== 'served').sort((a,b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0,100).map(order => ({
+      id: order.id, number: order.number, typeName: order.type === 'dinein' ? (tables.get(order.tableId) || 'صالة') : (order.type === 'delivery' ? 'دليفري' : 'سفري'),
+      createdAt: order.createdAt ? new Date(order.createdAt).toLocaleString('ar-EG') : '',
+      totalText: Number(order.total || 0).toLocaleString('ar-EG') + ' ' + String(session.data.settings.currency || 'ج.م'),
+      status: order.status, items: (order.items || []).map(item => ({ name: item.name, qty: item.qty }))
+    }));
+    jsonResponse(response, 200, { orders }); return;
+  }
+  if (request.method === 'POST' && url.pathname === '/api/order/status') {
+    if (!(session.staff.id === 'e-admin' || session.permissions.includes('all') || session.permissions.some(key => ['orders', 'kitchen'].includes(key)))) {
+      jsonResponse(response, 403, { message: 'لا تملك صلاحية تحديث حالة الطلبات' }); return;
+    }
+    const input = await readRequestJson(request);
+    const allowed = { new: 'preparing', preparing: 'ready', ready: 'served' };
+    const data = session.data;
+    const order = (data.orders || []).find(item => item.id === input.orderId);
+    if (!order || allowed[order.status] !== input.status) { jsonResponse(response, 409, { message: 'حالة الطلب تغيرت أو لم يعد متاحًا' }); return; }
+    order.status = input.status;
+    if (input.status === 'served' && order.tableId) {
+      const table = (data.tables || []).find(item => item.id === order.tableId);
+      if (table) table.status = 'available';
+    }
+    writeData(data);
+    jsonResponse(response, 200, { ok: true }); return;
+  }
+  jsonResponse(response, 404, { message: 'المسار غير موجود' });
+}
+async function startMobileServer(port) {
+  const chosen = Math.trunc(Number(port) || 17777);
+  if (chosen < 1024 || chosen > 65535) throw new Error('رقم المنفذ يجب أن يكون بين 1024 و65535');
+  if (mobileServer && mobileServer.listening && mobilePort === chosen) return mobileStatus();
+  if (mobileServer) await new Promise(resolve => mobileServer.close(resolve));
+  mobileServer = http.createServer((request, response) => {
+    handleMobileRequest(request, response).catch(error => {
+      if (!response.headersSent) jsonResponse(response, 400, { message: error.message || 'حدث خطأ في الطلب' });
+      else response.destroy();
+    });
+  });
+  mobilePort = chosen;
+  await new Promise((resolve, reject) => {
+    const onError = error => { mobileServer.removeListener('listening', onListening); mobileServer = null; reject(error); };
+    const onListening = () => { mobileServer.removeListener('error', onError); resolve(); };
+    mobileServer.once('error', onError); mobileServer.once('listening', onListening);
+    mobileServer.listen(chosen, '0.0.0.0');
+  });
+  return mobileStatus();
+}
+async function stopMobileServer() {
+  mobileTokens.clear();
+  if (mobileServer) {
+    const server = mobileServer; mobileServer = null;
+    await new Promise(resolve => server.close(resolve));
+  }
+  return mobileStatus();
+}
+function canManageMobile(user) {
+  return !!user && (user.isManager || (user.permissions || []).includes('all') || (user.permissions || []).includes('settings'));
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1480, height: 940, minWidth: 1080, minHeight: 700,
@@ -160,6 +321,20 @@ ipcMain.handle('auth:login', (event, credentials) => {
   return sessionUser(event);
 });
 ipcMain.handle('auth:logout', event => { sessions.delete(event.sender.id); return { ok: true }; });
+
+ipcMain.handle('mobile:status', event => {
+  if (!canManageMobile(sessionUser(event))) throw new Error('إعداد الدخول من الموبايل للمدير فقط');
+  return mobileStatus();
+});
+ipcMain.handle('mobile:start', async (event, port) => {
+  if (!canManageMobile(sessionUser(event))) throw new Error('إعداد الدخول من الموبايل للمدير فقط');
+  return startMobileServer(port);
+});
+ipcMain.handle('mobile:stop', async event => {
+  if (!canManageMobile(sessionUser(event))) throw new Error('إعداد الدخول من الموبايل للمدير فقط');
+  return stopMobileServer();
+});
+
 ipcMain.handle('data:load', () => readData());
 ipcMain.handle('data:save', (event, data) => {
   if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً قبل حفظ البيانات');
@@ -212,6 +387,9 @@ ipcMain.handle('app:print', (event, options = {}) => {
 app.whenReady().then(() => {
   ensureStorage();
   createWindow();
+  const savedSettings = readData().settings || {};
+  if (savedSettings.mobileEnabled) startMobileServer(savedSettings.mobilePort || 17777).catch(() => {});
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
+app.on('before-quit', () => { if (mobileServer) { try { mobileServer.close(); } catch (_) {} mobileServer = null; } mobileTokens.clear(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
