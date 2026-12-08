@@ -252,6 +252,7 @@ async function handleMobileRequest(request, response) {
       if (table) table.status = 'available';
     }
     writeData(data);
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('mobile:order-updated', { orderId: order.id, status: order.status, tableId: order.tableId || '' });
     jsonResponse(response, 200, { ok: true }); return;
   }
   jsonResponse(response, 404, { message: 'المسار غير موجود' });
@@ -366,7 +367,7 @@ ipcMain.handle('data:save', (event, data) => {
       captains: ['captains'],
       suppliers: ['purchases'],
       purchases: ['purchases'],
-      rawMaterials: ['materials','purchases'],
+      rawMaterials: ['materials','purchases','pos'],
       recipes: ['materials'],
       couriers: ['couriers'],
       returns: ['returns','orders'],
@@ -386,6 +387,15 @@ ipcMain.handle('data:save', (event, data) => {
       const before = previous[key] === undefined && Array.isArray(data[key]) && data[key].length === 0 ? [] : previous[key];
       const after = data[key] === undefined && Array.isArray(before) && before.length === 0 ? [] : data[key];
       if (JSON.stringify(before) === JSON.stringify(after)) continue;
+      if (key === 'roles' && previous.roles === undefined) {
+        const bootstrapRoles = [
+          { id: 'r-manager', name: 'مدير', permissions: ['all'] },
+          { id: 'r-supervisor', name: 'مشرف', permissions: ['dashboard','pos','kitchen','orders','tables','products','inventory','reservations','customers','accounts','purchases','materials','couriers','returns','payments','shifts','reports','expenses'] },
+          { id: 'r-cashier', name: 'كاشير', permissions: ['pos','orders','customers'] },
+          { id: 'r-kitchen', name: 'مطبخ', permissions: ['kitchen'] }
+        ];
+        if (JSON.stringify(after) === JSON.stringify(bootstrapRoles)) continue;
+      }
       if (allowed.includes('manager-only') || !allowed.some(permission => user.permissions.includes('all') || user.permissions.includes(permission))) {
         throw new Error('لا تملك صلاحية تعديل بيانات: ' + key);
       }
