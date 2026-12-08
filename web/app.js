@@ -39,7 +39,7 @@
     dashboard:'dashboard', pos:'pos', kitchen:'kitchen', orders:'orders',
     tables:'tables', products:'products', combos:'products', inventory:'inventory',
     reservations:'reservations', customers:'customers', reports:'reports', expenses:'expenses',
-    staff:'roles', roles:'roles', settings:'settings', shifts:'shifts', purchases:'purchases',
+    staff:'manager-only', roles:'manager-only', settings:'settings', shifts:'shifts', purchases:'purchases',
     materials:'materials', couriers:'couriers', returns:'returns', payments:'payments',
     payroll:'payroll', discounts:'discounts', accounts:'accounts', costing:'products',
     sales:'reports', deleted:'roles', paymentsReport:'reports', refundsReport:'reports', captains:'captains'
@@ -51,6 +51,7 @@
   }
   function applyAccess() {
     Array.from(document.querySelectorAll('.nav-item')).forEach(button => { button.hidden = !canAccessPage(button.dataset.page); });
+    const quickBackup=$('#quickBackup');if(quickBackup)quickBackup.hidden=!(state.currentUser&&(state.currentUser.isManager||(state.currentUser.permissions||[]).includes('settings')));
     if (!canAccessPage(state.page)) {
       const next = Array.from(document.querySelectorAll('.nav-item')).find(button => !button.hidden);
       if (next) state.page = next.dataset.page;
@@ -515,8 +516,34 @@
     });
   }
   function viewOrder(orderId){const o=state.data.orders.find(x=>x.id===orderId);if(!o)return;modal(`فاتورة ${o.number}`,`<div class="receipt" id="receipt"><h2>${esc(state.data.settings.restaurantName)}</h2><p>${esc(o.number)} · ${fmtDate(o.createdAt)}</p><p>${esc(o.type==='delivery'?'دليفري':o.type==='dinein'?tableName(o.tableId):'سفري')} · ${esc((state.data.customers.find(x=>x.id===o.customerId)||{}).name||o.deliveryCustomer||'عميل نقدي')}</p>${o.type==='delivery'?'<p>'+esc(o.deliveryPhone||'')+' · '+esc(o.deliveryAddress||'')+'</p>':''}<hr>${o.items.map(x=>`<div class="receipt-line"><span>${esc(x.name)} × ${x.qty}</span><b>${money(x.price*x.qty)}</b></div>`).join('')}${Number(o.deliveryFee||0)>0?'<div class="receipt-line"><span>رسوم التوصيل</span><b>'+money(o.deliveryFee)+'</b></div>':''}<hr><div class="receipt-line"><span>الإجمالي</span><b>${money(o.total)}</b></div><div class="receipt-line"><span>المدفوع</span><b>${money(o.paid===undefined?o.total:o.paid)}</b></div><div class="receipt-line"><span>المتبقي</span><b>${money(o.due||0)}</b></div><p>${esc(state.data.settings.receiptFooter||'')}</p></div>`,'<button class="btn btn-outline" data-close-modal>إغلاق</button><button class="btn btn-primary" id="printReceipt">طباعة الفاتورة</button>');$('#printReceipt').onclick=()=>window.sufra.print(state.data.settings.printConfig||{});}
-  async function makeBackup(){const r=await window.sufra.createBackup();toast('تم إنشاء النسخة: '+r.name);}
-  async function restoreBackup(){if(!confirm('سيتم استبدال بيانات البرنامج بالنسخة المختارة. هل تريد المتابعة؟'))return;try{const r=await window.sufra.restoreBackup();if(r.canceled)return;state.data=await window.sufra.load();ensureAdvancedData();state.settings=state.data.settings;toast('تمت استعادة النسخة بنجاح');render();}catch(e){toast('فشلت الاستعادة: '+e.message,true);}}
+  function makeBackup(){
+    const body='<p class="backup-note">النسخة مشفرة بتشفير AES-256-GCM. استخدم كلمة مرور قوية من 12 إلى 128 حرفًا، واحتفظ بها؛ لا يمكن استعادة الملف بدونها.</p><form id="backupPasswordForm" class="form-grid"><label class="field full"><span>كلمة مرور النسخة</span><input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label class="field full"><span>تأكيد كلمة المرور</span><input name="confirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label></form>';
+    modal('إنشاء نسخة احتياطية مشفرة',body,'<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="confirmBackup">اختيار مكان الحفظ</button>');
+    $('#confirmBackup').onclick=async()=>{
+      const form=$('#backupPasswordForm'),password=form.elements.password.value,confirmPassword=form.elements.confirmPassword.value;
+      if(password.length<12||password.length>128)return toast('كلمة المرور يجب أن تكون من 12 إلى 128 حرفًا',true);
+      if(password!==confirmPassword)return toast('كلمتا المرور غير متطابقتين',true);
+      const button=$('#confirmBackup');button.disabled=true;button.textContent='جارٍ التشفير…';
+      try{const result=await window.sufra.createBackup(password);if(result.canceled){closeModal();return;}closeModal();toast('تم إنشاء النسخة المشفرة: '+result.name);}
+      catch(error){toast('تعذر إنشاء النسخة: '+error.message,true);button.disabled=false;button.textContent='اختيار مكان الحفظ';}
+    };
+  }
+  function restoreBackup(){
+    const body='<p class="backup-note">اختر ملف .posbak المشفر وأدخل كلمة مروره. لو تستعيد ملف JSON قديمًا من النسخة السابقة، اترك كلمة المرور فارغة.</p><form id="restorePasswordForm" class="form-grid"><label class="field full"><span>كلمة مرور النسخة (للملفات المشفرة)</span><input name="password" type="password" maxlength="128" autocomplete="current-password"></label><label class="check-field full"><input type="checkbox" name="confirm" required> أفهم أن بيانات البرنامج الحالية ستُستبدل، وسيتم حفظ نسخة أمان منها قبل الاستعادة</label></form>';
+    modal('استعادة نسخة احتياطية',body,'<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="confirmRestore">اختيار ملف النسخة</button>');
+    $('#confirmRestore').onclick=async()=>{
+      const form=$('#restorePasswordForm');
+      if(!form.elements.confirm.checked)return toast('أكد فهمك لعملية الاستعادة أولاً',true);
+      const button=$('#confirmRestore');button.disabled=true;button.textContent='جارٍ التحقق والاستعادة…';
+      try{
+        const result=await window.sufra.restoreBackup(form.elements.password.value);
+        if(result.canceled){closeModal();return;}
+        state.data=await window.sufra.load();ensureAdvancedData();state.settings=state.data.settings;
+        state.currentUser=await window.sufra.currentUser();closeModal();
+        toast('تمت الاستعادة، ونسخة الأمان: '+(result.safetyCopy||'تم حفظها'));render();
+      }catch(error){toast('فشلت الاستعادة: '+error.message,true);button.disabled=false;button.textContent='اختيار ملف النسخة';}
+    };
+  }
   function exportReport(){const rows=[['رقم الطلب','التاريخ','الإجمالي','الدفع','الحالة'],...state.data.orders.map(o=>[o.number,o.createdAt,o.total,paymentName(o.payment),o.status])];const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='sufra-sales-report.csv';a.click();URL.revokeObjectURL(url);}
 
 
