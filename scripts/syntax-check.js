@@ -4,7 +4,7 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
-const files = ['electron/main.js', 'electron/preload.js', 'web/app.js', 'remote-control/server.js', 'remote-control/owner-main.js', 'remote-control/owner-preload.js'];
+const files = ['electron/main.js', 'electron/preload.js', 'web/app.js', 'remote-control/server.js', 'remote-control/owner-main.js', 'remote-control/owner-preload.js', 'remote-control-vercel/api/index.js'];
 let failed = false;
 
 for (const relative of files) {

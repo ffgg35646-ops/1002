@@ -75,3 +75,19 @@ The server never stores a plain-text manager password. The owner panel sends the
 The repository also builds a separate `Sufra-Owner-Control-1.1.0-Windows-x64.exe` portable application. Run it on the owner's Windows computer, enter the public HTTPS address of the control service, and it opens the owner panel in its own application window. The address is remembered on that computer. The owner enters the control admin key in the panel.
 
 This desktop app is only the owner interface. The remote-control Node.js service must still be running on a public HTTPS host with the `CONTROL_ADMIN_KEY` and persistent data directory configured. The customer POS remains a different EXE and continues to work offline.
+
+## Hosting on Vercel (recommended for this repository)
+
+The Vercel-ready adapter is in remote-control-vercel/. When creating the Vercel project, connect this repository and set its Root Directory to remote-control-vercel (Framework Preset: Other). This folder uses Vercel Functions and MongoDB Atlas; it does not run the file-based server.js process above.
+
+Set these encrypted Production environment variables in the Vercel project:
+
+- MONGODB_URI: a dedicated MongoDB Atlas connection string for the sufra_control database.
+- MONGODB_DB: sufra_control.
+- CONTROL_ADMIN_KEY: a random secret of at least 32 characters.
+
+The Atlas database user should have only readWrite on sufra_control, not atlasAdmin. Never commit these values, a client token, or a manager password to the repository.
+
+The owner panel is https://YOUR-PROJECT.vercel.app/control; the POS config uses the root origin, for example https://YOUR-PROJECT.vercel.app, with a unique client token for every restaurant. The /health endpoint verifies the Vercel Function can connect to Atlas.
+
+For Vercel, the old JSON file store is not used. Client records and manager activity logs are stored in MongoDB so they survive function restarts and deployments.
