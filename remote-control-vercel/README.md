@@ -31,4 +31,4 @@ Do not commit environment variables or customer tokens to Git.
 - `GET /api/admin/clients/:id/logs`: read allowed activity logs (owner key required).
 - `POST /api/client/sync`: POS client sync (unique Bearer token required).
 
-The API stores only manager credentials (bcrypt for the newer SQLite POS and scrypt for the earlier JSON POS; never a plaintext password), client token hashes, a manager revision, and the allow-listed manager activity log. Sales, products, orders, customers, stock, and payments are not stored here.
+The API stores only manager credentials (bcrypt for the Staff-backed SQLite POS and scrypt for the earlier JSON POS; never a plaintext password), client token hashes, a manager storage version, a manager revision, and the allow-listed manager activity log. The first sync from the Staff-backed POS explicitly replaces any legacy manager snapshot that may have been copied from the separate SQL users table. Sales, products, orders, customers, stock, and payments are not stored here.
