@@ -1,0 +1,27 @@
+{
+  "name": "sufra-pos-independent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent offline restaurant POS for Windows with no activation, license or WhatsApp dependency",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node scripts/syntax-check.js",
+    "dist:win": "electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.sufra.pos.independent",
+    "productName": "Sufra POS",
+    "directories": { "output": "release" },
+    "files": ["electron/**/*", "web/**/*", "package.json"],
+    "asar": true,
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }]
+    },
+    "artifactName": "Sufra-POS-Independent-${version}-Windows-x64.${ext}"
+  }
+}
