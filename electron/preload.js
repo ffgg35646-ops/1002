@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('sufra', {
   login: credentials => ipcRenderer.invoke('auth:login', credentials),
   currentUser: () => ipcRenderer.invoke('auth:current'),
   logout: () => ipcRenderer.invoke('auth:logout'),
+  quit: () => ipcRenderer.invoke('app:quit'),
   load: () => ipcRenderer.invoke('data:load'),
   save: data => ipcRenderer.invoke('data:save', data),
   createBackup: password => ipcRenderer.invoke('backup:create', password),
