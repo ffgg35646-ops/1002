@@ -1,0 +1,18 @@
+appId: com.sufra.ownercontrol
+productName: Sufra Owner Control
+directories:
+  output: remote-control/release
+files:
+  - remote-control/owner-main.js
+  - remote-control/owner-preload.js
+  - remote-control/owner-start.html
+  - package.json
+extraMetadata:
+  main: remote-control/owner-main.js
+asar: true
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+artifactName: Sufra-Owner-Control-${version}-Windows-x64.${ext}

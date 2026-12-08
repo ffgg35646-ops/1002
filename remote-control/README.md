@@ -69,3 +69,9 @@ The server never stores a plain-text manager password. The owner panel sends the
 - The activity log is deliberately limited to manager-added, manager-password, product add/edit/delete, and order edit/cancel events.
 - The service does not remotely update product or order records; it only records those manager actions. The business data remains local on the POS.
 - This source branch is not deployed. A public HTTPS host and one unique client token per restaurant are required before remote control can operate.
+
+## Standalone Windows Owner Control application
+
+The repository also builds a separate `Sufra-Owner-Control-1.1.0-Windows-x64.exe` portable application. Run it on the owner's Windows computer, enter the public HTTPS address of the control service, and it opens the owner panel in its own application window. The address is remembered on that computer. The owner enters the control admin key in the panel.
+
+This desktop app is only the owner interface. The remote-control Node.js service must still be running on a public HTTPS host with the `CONTROL_ADMIN_KEY` and persistent data directory configured. The customer POS remains a different EXE and continues to work offline.
