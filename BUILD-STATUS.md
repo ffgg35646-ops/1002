@@ -3,7 +3,7 @@
 ## Implemented in the current source
 
 - [x] Standalone Electron startup with no product-activation screen, license-server calls, or WhatsApp module.
-- [x] Local JSON persistence with backup and restore.
+- [x] Local JSON persistence with password-encrypted AES-256-GCM portable backups, legacy JSON restore, and safety copy before restore.
 - [x] POS for takeaway, dine-in, and delivery.
 - [x] Kitchen queue and order status transitions.
 - [x] Product catalog, categories, stock movements, halls, tables, and reservations.
