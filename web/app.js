@@ -8,7 +8,7 @@
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const fmtDate = value => value ? new Date(value).toLocaleString('ar-EG') : '—';
   const state = { page: 'dashboard', data: null, category: 'all', cart: [], cartType: 'takeaway', cartTable: '', discount: 0, search: '' };
-  const titles = { dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة' };
+  const titles = { dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير' };
   const page = $('#page');
   const modalRoot = $('#modalRoot');
 
@@ -57,7 +57,7 @@
   async function render() {
     if (!state.data) return;
     $('#pageTitle').textContent = titles[state.page];
-    const map = { dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos };
+    const map = { dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos, costing:renderCosting, deleted:renderDeleted, sales:renderSales };
     page.innerHTML = (map[state.page] || renderDashboard)();
     bindPage();
   }
@@ -182,7 +182,7 @@
     const type=e.target.closest('[data-type]'); if(type){state.cartType=type.dataset.type;render();return;}
     const btn=e.target.closest('[data-action]'); if(!btn)return;
     const action=btn.dataset.action, key=btn.dataset.id;
-    if(action==='go-pos')return go('pos'); if(action==='go-orders')return go('orders'); if(action==='go-kitchen')return go('kitchen'); if(action==='go-products')return go('products'); if(action==='go-inventory')return go('inventory'); if(action==='go-settings')return go('settings');
+    if(action==='go-pos')return go('pos'); if(action==='go-materials')return go('materials'); if(action==='go-orders')return go('orders'); if(action==='go-kitchen')return go('kitchen'); if(action==='go-products')return go('products'); if(action==='go-inventory')return go('inventory'); if(action==='go-settings')return go('settings');
     if(action==='add-cart') { const p=state.data.products.find(x=>x.id===key); if(!p)return; const line=state.cart.find(x=>x.productId===key); if(line)line.qty++;else state.cart.push({productId:p.id,name:p.name,price:Number(p.price),cost:Number(p.cost||0),qty:1});render();return; }
     if(action==='add-combo'){const combo=state.data.combos.find(x=>x.id===key&&x.active!==false);if(!combo)return;const line=state.cart.find(x=>x.comboId===key);if(line)line.qty++;else state.cart.push({comboId:combo.id,name:combo.name,price:Number(combo.price||0),cost:combo.items.reduce((n,it)=>n+Number(state.data.products.find(p=>p.id===it.productId)?.cost||0)*Number(it.quantity||0),0),qty:1,comboItems:combo.items.map(it=>({...it}))});render();return;}
     if(action==='qty-plus'||action==='qty-minus'){const line=state.cart.find(x=>x.productId===key||x.comboId===key);if(line){line.qty+=action==='qty-plus'?1:-1;if(line.qty<1)state.cart=state.cart.filter(x=>x!==line);}return render();}
@@ -190,16 +190,18 @@
     if(action==='clear-cart'){state.cart=[];state.discount=0;return render();}
     if(action==='checkout')return checkout();
     if(action==='order-status') {const o=state.data.orders.find(x=>x.id===key);if(!o)return;o.status=({new:'preparing',preparing:'ready',ready:'served'})[o.status]||o.status;if(o.status==='served'&&o.tableId){const t=state.data.tables.find(x=>x.id===o.tableId);if(t)t.status='available';}await persist('تم تحديث حالة الطلب');return render();}
-    if(action==='cancel-order'){const o=state.data.orders.find(x=>x.id===key);if(o&&confirm('إلغاء الطلب وإرجاع الكميات إلى المخزون؟')){o.status='canceled';o.items.forEach(i=>{const p=state.data.products.find(x=>x.id===i.productId);if(p)p.stock=Number(p.stock||0)+i.qty;});if(o.tableId){const t=state.data.tables.find(x=>x.id===o.tableId);if(t)t.status='available';}await persist('تم إلغاء الطلب');render();}return;}
+    if(action==='cancel-order'){const o=state.data.orders.find(x=>x.id===key);if(o&&confirm('إلغاء الطلب وإرجاع الكميات إلى المخزون؟')){o.status='canceled';o.items.forEach(i=>{const remaining=Math.max(0,Number(i.qty||0)-Number(i.returnedQuantity||0));if(i.comboItems){i.comboItems.forEach(it=>{const p=state.data.products.find(x=>x.id===it.productId);if(p)p.stock=Number(p.stock||0)+Number(it.quantity||0)*remaining;});}else{const p=state.data.products.find(x=>x.id===i.productId);if(p)p.stock=Number(p.stock||0)+remaining;}});if(o.tableId){const t=state.data.tables.find(x=>x.id===o.tableId);if(t)t.status='available';}await persist('تم إلغاء الطلب');render();}return;}
     if(action==='view-order')return viewOrder(key);
-    if(action==='add-product')return productForm(); if(action==='edit-product')return productForm(key); if(action==='delete-product'){const p=state.data.products.find(x=>x.id===key);if(p&&confirm(`حذف المنتج ${p.name}؟`)){state.data.products=state.data.products.filter(x=>x.id!==key);await persist('تم حذف المنتج');render();}return;}
+    if(action==='restore-record')return restoreDeletedRecord(key);
+    if(action==='add-recipe')return recipeForm();
+    if(action==='add-product')return productForm(); if(action==='edit-product')return productForm(key); if(action==='delete-product'){const p=state.data.products.find(x=>x.id===key);if(p&&confirm(`نقل المنتج ${p.name} إلى المحذوفات؟`)){archiveDeletedRecord('products',p);state.data.products=state.data.products.filter(x=>x.id!==key);await persist('تم نقل المنتج إلى المحذوفات');render();}return;}
     if(action==='manage-categories')return categoriesForm();
     if(action==='add-table')return tableForm();if(action==='edit-table')return tableForm(key);if(action==='add-hall')return hallForm();if(action==='toggle-table'){const t=state.data.tables.find(x=>x.id===key);if(t){t.status=t.status==='occupied'?'available':'occupied';await persist('تم تحديث حالة الطاولة');render();}return;}
     if(action==='stock-adjust')return stockForm();if(action==='stock-one')return stockForm(key);
-    if(action==='add-reservation')return reservationForm();if(action==='edit-reservation')return reservationForm(key);if(action==='delete-reservation'){state.data.reservations=state.data.reservations.filter(x=>x.id!==key);await persist('تم حذف الحجز');render();return;}
-    if(action==='add-customer')return customerForm();if(action==='edit-customer')return customerForm(key);if(action==='delete-customer'){state.data.customers=state.data.customers.filter(x=>x.id!==key);await persist('تم حذف العميل');render();return;}
-    if(action==='add-expense')return expenseForm();if(action==='delete-expense'){state.data.expenses=state.data.expenses.filter(x=>x.id!==key);await persist('تم حذف المصروف');render();return;}
-    if(action==='add-staff')return staffForm();if(action==='edit-staff')return staffForm(key);if(action==='delete-staff'){state.data.employees=state.data.employees.filter(x=>x.id!==key);await persist('تم حذف الموظف');render();return;}
+    if(action==='add-reservation')return reservationForm();if(action==='edit-reservation')return reservationForm(key);if(action==='delete-reservation'){const r=state.data.reservations.find(x=>x.id===key);if(r)archiveDeletedRecord('reservations',r);state.data.reservations=state.data.reservations.filter(x=>x.id!==key);await persist('تم نقل الحجز إلى المحذوفات');render();return;}
+    if(action==='add-customer')return customerForm();if(action==='edit-customer')return customerForm(key);if(action==='delete-customer'){const r=state.data.customers.find(x=>x.id===key);if(r)archiveDeletedRecord('customers',r);state.data.customers=state.data.customers.filter(x=>x.id!==key);await persist('تم نقل العميل إلى المحذوفات');render();return;}
+    if(action==='add-expense')return expenseForm();if(action==='delete-expense'){const r=state.data.expenses.find(x=>x.id===key);if(r)archiveDeletedRecord('expenses',r);state.data.expenses=state.data.expenses.filter(x=>x.id!==key);await persist('تم نقل المصروف إلى المحذوفات');render();return;}
+    if(action==='add-staff')return staffForm();if(action==='edit-staff')return staffForm(key);if(action==='delete-staff'){const r=state.data.employees.find(x=>x.id===key);if(r&&r.id!=='e-admin')archiveDeletedRecord('employees',r);state.data.employees=state.data.employees.filter(x=>x.id!==key);await persist('تم نقل الموظف إلى المحذوفات');render();return;}
     if(action==='make-backup')return makeBackup();if(action==='restore-backup')return restoreBackup();if(action==='show-folder'){await window.sufra.showDataFolder();return;}
     if(action==='export-report')return exportReport();
     if(action==='open-shift')return openShiftForm();
@@ -272,7 +274,7 @@
 
 
   function ensureAdvancedData() {
-    ['suppliers','purchases','rawMaterials','couriers','returns','shifts','paymentMethods','wallets','walletTransactions','attendance','payroll','discounts','roles','customerReceipts','supplierPayments','halls','combos'].forEach(k=>{if(!Array.isArray(state.data[k]))state.data[k]=[];});
+    ['suppliers','purchases','rawMaterials','couriers','returns','shifts','paymentMethods','wallets','walletTransactions','attendance','payroll','discounts','roles','customerReceipts','supplierPayments','halls','combos','recipes','deletedRecords','auditLog'].forEach(k=>{if(!Array.isArray(state.data[k]))state.data[k]=[];});
     if(!state.data.halls.length)state.data.halls=[{id:'hall-main',name:'الصالة الرئيسية'}];
     state.data.tables.forEach(t=>{if(!t.hallId)t.hallId=state.data.halls[0]?.id||'';});
     if(!state.data.paymentMethods.length)state.data.paymentMethods=[{id:'pm-cash',name:'نقدي',kind:'cash',active:true},{id:'pm-card',name:'بطاقة',kind:'card',active:true},{id:'pm-wallet',name:'محفظة',kind:'wallet',active:true}];
@@ -355,9 +357,22 @@
     return '<div class="page-heading"><div><h1>المرتجعات</h1><p>رد المبالغ وإعادة المنتجات للمخزون</p></div><button class="btn btn-primary" data-action="add-return">＋ مرتجع جديد</button></div><section class="panel"><div class="panel-head"><div><h3>سجل المرتجعات</h3></div></div>'+advTable(['رقم','الفاتورة','الصنف','الكمية','المبلغ','طريقة الرد','السبب','التاريخ'],rows)+'</section>';
   }
   function returnForm(){
-    const orders=state.data.orders.filter(o=>o.status!=='canceled'&&o.items&&o.items.length);if(!orders.length)return toast('لا توجد فاتورة قابلة للمرتجع',true);
-    const o=orders[0],itemOpts=o.items.map((x,i)=>({value:String(i),label:x.name+' × '+x.qty}));
-    advModal('تسجيل مرتجع',selectField('الفاتورة','orderId',orders.map(x=>({value:x.id,label:x.number})),o.id)+selectField('الصنف','itemIndex',itemOpts,'0')+field('الكمية','quantity','1','number','min="1" step="1"')+selectField('طريقة رد المبلغ','refundMethod',[{value:'cash',label:'نقدي'},{value:'wallet',label:'محفظة'},{value:'card',label:'بطاقة'}],'cash')+field('سبب المرتجع','reason'),'تأكيد المرتجع',v=>{const order=state.data.orders.find(x=>x.id===v.orderId),line=order&&order.items[Number(v.itemIndex)],q=Number(v.quantity);if(!line||q<1||q>Number(line.qty))return toast('كمية المرتجع غير صحيحة',true),false;if(line.comboItems){line.comboItems.forEach(it=>{const p=state.data.products.find(x=>x.id===it.productId);if(p)p.stock=Number(p.stock||0)+Number(it.quantity||0)*q;});}else{const p=state.data.products.find(x=>x.id===line.productId);if(p)p.stock=Number(p.stock||0)+q;}const amount=q*Number(line.price||0);state.data.returns.push({id:id('return'),number:'RET-'+String(state.data.returns.length+1).padStart(5,'0'),orderId:order.id,itemName:line.name,productId:line.productId,quantity:q,amount,refundMethod:v.refundMethod,reason:v.reason||'',createdAt:new Date().toISOString()});order.returnedAmount=Number(order.returnedAmount||0)+amount;});
+    const orders=state.data.orders.filter(o=>o.status!=='canceled'&&o.items&&o.items.length);
+    if(!orders.length)return toast('لا توجد فاتورة قابلة للمرتجع',true);
+    const o=orders[0],opts=o.items.map((x,i)=>({value:String(i),label:x.name+' × متاح '+Math.max(0,x.qty-Number(x.returnedQuantity||0))}));
+    advModal('تسجيل مرتجع',selectField('الفاتورة','orderId',orders.map(x=>({value:x.id,label:x.number+' — '+money(x.total)})),o.id)+selectField('الصنف','itemIndex',opts,'0')+field('الكمية','quantity','1','number','min="1" step="1"')+selectField('طريقة رد المبلغ','refundMethod',[{value:'cash',label:'نقدي'},{value:'wallet',label:'محفظة'},{value:'card',label:'بطاقة'}],'cash')+field('سبب المرتجع','reason'),'تأكيد المرتجع',v=>{
+      const order=state.data.orders.find(x=>x.id===v.orderId),line=order&&order.items[Number(v.itemIndex)],q=Number(v.quantity);
+      if(!line||q<1||q>Math.max(0,Number(line.qty)-Number(line.returnedQuantity||0)))return toast('الكمية أكبر من المتبقي القابل للمرتجع',true),false;
+      const amount=q*Number(line.price||0);if(amount>Number(order.paid||0))return toast('لا يمكن رد مبلغ أكبر من المدفوع',true),false;
+      if(line.comboItems)line.comboItems.forEach(it=>{const p=state.data.products.find(x=>x.id===it.productId);if(p)p.stock=Number(p.stock||0)+Number(it.quantity||0)*q;});
+      else{const p=state.data.products.find(x=>x.id===line.productId);if(p)p.stock=Number(p.stock||0)+q;}
+      line.returnedQuantity=Number(line.returnedQuantity||0)+q;order.returnedAmount=Number(order.returnedAmount||0)+amount;
+      order.subtotal=Math.max(0,Number(order.subtotal||0)-amount);order.total=Math.max(0,Number(order.total||0)-amount);
+      order.paid=Math.max(0,Number(order.paid||0)-amount);order.due=Math.max(0,order.total-order.paid);
+      const kind=v.refundMethod==='card'?'bank':v.refundMethod==='wallet'?'electronic':'cash',w=state.data.wallets.find(x=>x.kind===kind)||state.data.wallets[0];
+      if(w){w.balance=Number(w.balance||0)-amount;state.data.walletTransactions.push({id:id('wallet-tx'),walletId:w.id,kind:'withdraw',amount,reason:'رد مرتجع '+order.number,createdAt:new Date().toISOString()});}
+      state.data.returns.push({id:id('return'),number:'RET-'+String(state.data.returns.length+1).padStart(5,'0'),orderId:order.id,itemName:line.name,productId:line.productId,quantity:q,amount,refundMethod:v.refundMethod,reason:v.reason||'',createdAt:new Date().toISOString()});
+    });
   }
   function renderPayments(){
     const wallets=state.data.wallets.map(w=>stat(w.name,money(w.balance),w.kind,'▣')).join('');
@@ -461,6 +476,49 @@
       if(comboId)Object.assign(combo,next);else state.data.combos.push({...next,id:id('combo')});
     });
   }
+
+
+  function recipeForm(){
+    if(!state.data.products.length||!state.data.rawMaterials.length)return toast('أضف منتجات ومواد خام أولاً',true);
+    advancedModal('إضافة مكون وصفة',selectField('المنتج','productId',advOptions(state.data.products),state.data.products[0].id)+selectField('المادة الخام','materialId',advOptions(state.data.rawMaterials),state.data.rawMaterials[0].id)+field('الكمية المستخدمة في المنتج الواحد','quantity','1','number','min="0.001" step="0.001'),'حفظ المكون',v=>{
+      const quantity=Number(v.quantity);if(quantity<=0)return toast('أدخل كمية صحيحة',true),false;
+      state.data.recipes.push({...v,id:id('recipe'),quantity,createdAt:new Date().toISOString()});
+    });
+  }
+  function renderCosting(){
+    const rows=state.data.products.map(p=>{
+      const parts=state.data.recipes.filter(r=>r.productId===p.id);
+      const cost=parts.length?parts.reduce((n,r)=>n+Number(state.data.rawMaterials.find(m=>m.id===r.materialId)?.unitCost||0)*Number(r.quantity||0),0):Number(p.cost||0);
+      const price=Number(p.price||0),margin=price-cost,ratio=price?cost/price*100:0;
+      return '<tr><td>'+esc(p.name)+'</td><td>'+money(cost)+'</td><td>'+money(price)+'</td><td>'+money(margin)+'</td><td>'+ratio.toFixed(1)+'%</td><td>'+(parts.length?'حسب الوصفة':'تكلفة يدوية')+'</td></tr>';
+    });
+    return '<div class="page-heading"><div><h1>تكلفة الوصفات وهوامش الربح</h1><p>تكلفة المكونات مقارنة بسعر البيع</p></div><button class="btn btn-primary" data-action="go-materials">إدارة الوصفات والمواد</button></div><section class="panel"><div class="panel-head"><div><h3>تكلفة المنتجات</h3><p>تكلفة تقديرية حسب أسعار المواد المسجلة</p></div></div>'+advTable(['المنتج','تكلفة الوحدة','سعر البيع','هامش الربح','نسبة التكلفة','مصدر التكلفة'],rows)+'</section>';
+  }
+  function archiveDeletedRecord(type,item){
+    state.data.deletedRecords.push({id:id('deleted'),type,label:item.name||item.title||item.number||item.id,item:JSON.parse(JSON.stringify(item)),deletedAt:new Date().toISOString()});
+  }
+  function renderDeleted(){
+    const rows=[...state.data.deletedRecords].reverse().map(r=>'<tr><td>'+esc(r.label)+'</td><td>'+esc(r.type)+'</td><td>'+fmtDate(r.deletedAt)+'</td><td>'+actionButton('استعادة','restore-record',r.id)+'</td></tr>');
+    return '<div class="page-heading"><div><h1>المحذوفات والاستعادة</h1><p>استعادة العناصر التي تم نقلها إلى المحذوفات</p></div></div><section class="panel"><div class="panel-head"><div><h3>سجل المحذوفات</h3><p>'+rows.length+' سجل</p></div></div>'+advTable(['العنصر','النوع','تاريخ النقل','الإجراء'],rows)+'</section>';
+  }
+  async function restoreDeletedRecord(recordId){
+    const r=state.data.deletedRecords.find(x=>x.id===recordId);if(!r)return;
+    const map={products:'products',customers:'customers',reservations:'reservations',expenses:'expenses',employees:'employees'};
+    const target=state.data[map[r.type]];if(!target)return toast('نوع السجل غير مدعوم',true);
+    if(target.some(x=>x.id===r.item.id))return toast('السجل موجود بالفعل',true);
+    target.push(r.item);state.data.deletedRecords=state.data.deletedRecords.filter(x=>x.id!==recordId);
+    await persist('تمت استعادة السجل');render();
+  }
+  function renderSales(){
+    const orders=state.data.orders.filter(o=>o.status!=='canceled').sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+    const total=orders.reduce((n,o)=>n+Number(o.total||0),0);
+    const today=orders.filter(o=>(o.createdAt||'').slice(0,10)===todayISO());
+    const month=orders.filter(o=>(o.createdAt||'').slice(0,7)===todayISO().slice(0,7));
+    const payments=['cash','card','wallet','credit'].map(k=>{const list=orders.filter(o=>o.payment===k);return '<tr><td>'+paymentName(k)+'</td><td>'+list.length+'</td><td>'+money(list.reduce((n,o)=>n+Number(o.paid===undefined?o.total:o.paid),0))+'</td></tr>';});
+    const rows=orders.map(o=>'<tr><td>'+esc(o.number)+'</td><td>'+fmtDate(o.createdAt)+'</td><td>'+esc(o.type==='delivery'?'دليفري':o.type==='dinein'?tableName(o.tableId):'سفري')+'</td><td>'+money(o.total)+'</td><td>'+money(o.paid===undefined?o.total:o.paid)+'</td><td>'+money(o.due||0)+'</td><td>'+paymentName(o.payment)+'</td><td>'+actionButton('عرض','view-order',o.id)+'</td></tr>');
+    return '<div class="page-heading"><div><h1>تقرير المبيعات بالفواتير</h1><p>تفاصيل المبيعات والمدفوع والمتبقي</p></div><button class="btn btn-primary" data-action="export-sales">تصدير CSV</button></div><div class="stats-grid three">'+stat('مبيعات اليوم',money(today.reduce((n,o)=>n+Number(o.total||0),0)),today.length+' فاتورة','↗')+stat('مبيعات الشهر',money(month.reduce((n,o)=>n+Number(o.total||0),0)),month.length+' فاتورة','▤')+stat('إجمالي المبيعات',money(total),orders.length+' فاتورة','▣')+'</div><section class="panel"><div class="panel-head"><div><h3>حسب وسيلة الدفع</h3></div></div>'+advTable(['طريقة الدفع','عدد الفواتير','المتحصل'],payments)+'</section><section class="panel"><div class="panel-head"><div><h3>تفاصيل الفواتير</h3></div></div>'+advTable(['رقم الفاتورة','التاريخ','النوع','الإجمالي','المدفوع','المتبقي','الدفع',''],rows)+'</section>';
+  }
+
 
   boot().catch(error => { page.innerHTML = `<div class="error-screen"><h2>تعذر فتح بيانات البرنامج</h2><p>${esc(error.message)}</p><button class="btn btn-primary" onclick="location.reload()">إعادة المحاولة</button></div>`; });
 })();
