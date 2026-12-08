@@ -485,17 +485,35 @@ ipcMain.handle('printers:list', async event => {
   const printers = await mainWindow.webContents.getPrintersAsync();
   return printers.map(printer => ({ name: printer.name, displayName: printer.displayName || printer.name, isDefault: !!printer.isDefault, status: printer.status }));
 });
-ipcMain.handle('app:print', (event, options = {}) => {
+ipcMain.handle('app:print', async (event, options = {}) => {
   if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً');
-  return new Promise(resolve => {
-    if (!mainWindow) return resolve({ ok: false, reason: 'نافذة البرنامج غير متاحة' });
-    const printerName = String(options.printerName || '').trim();
-    const copies = Math.max(1, Math.min(10, Math.trunc(Number(options.copies) || 1)));
-    const settings = { silent: !!options.silentPrint && !!printerName, printBackground: true, copies };
-    if (settings.silent) settings.deviceName = printerName;
-    if (['A4', 'A5', 'Letter', 'Legal', 'Tabloid'].includes(options.paperSize)) settings.pageSize = options.paperSize;
-    mainWindow.webContents.print(settings, (success, failureReason) => resolve({ ok: success, reason: failureReason || '' }));
-  });
+  const printerName = String(options.printerName || '').trim();
+  const copies = Math.max(1, Math.min(10, Math.trunc(Number(options.copies) || 1)));
+  const html = typeof options.html === 'string' ? options.html : '';
+  const paperSize = String(options.paperSize || '');
+  const width = paperSize === '58mm' ? 232 : paperSize === '80mm' ? 320 : Math.max(210, Math.min(1100, Math.trunc(Number(options.width) || 800)));
+  const target = html ? new BrowserWindow({
+    show: false, frame: false, parent: mainWindow || undefined, width, height: 1200,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+  }) : mainWindow;
+  if (!target) return { ok: false, reason: 'نافذة البرنامج غير متاحة' };
+  const settings = { silent: !!options.silentPrint && !!printerName, printBackground: true, copies, margins: { marginType: html ? 'none' : 'default' } };
+  if (settings.silent) settings.deviceName = printerName;
+  if (paperSize === '58mm') settings.pageSize = { width: 58000, height: 1000000 };
+  else if (paperSize === '80mm') settings.pageSize = { width: 80000, height: 1000000 };
+  else if (['A4', 'A5', 'Letter', 'Legal', 'Tabloid'].includes(paperSize)) settings.pageSize = paperSize;
+  try {
+    if (html) await target.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    return await new Promise(resolve => {
+      target.webContents.print(settings, (success, failureReason) => {
+        if (html && !target.isDestroyed()) target.close();
+        resolve({ ok: success, reason: failureReason || '' });
+      });
+    });
+  } catch (error) {
+    if (html && !target.isDestroyed()) target.close();
+    return { ok: false, reason: error.message || 'تعذرت تهيئة الفاتورة للطباعة' };
+  }
 });
 
 app.whenReady().then(() => {
