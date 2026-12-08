@@ -490,7 +490,7 @@ ipcMain.handle('app:print', async (event, options = {}) => {
   const printerName = String(options.printerName || '').trim();
   const copies = Math.max(1, Math.min(10, Math.trunc(Number(options.copies) || 1)));
   const html = typeof options.html === 'string' ? options.html : '';
-  const paperSize = String(options.paperSize || '');
+  const paperSize = String(options.paperSize || (html ? '80mm' : ''));
   const width = paperSize === '58mm' ? 232 : paperSize === '80mm' ? 320 : Math.max(210, Math.min(1100, Math.trunc(Number(options.width) || 800)));
   const target = html ? new BrowserWindow({
     show: false, frame: false, parent: mainWindow || undefined, width, height: 1200,
