@@ -158,7 +158,7 @@
 
   function renderSettings() {
     const backups = state.data._backups || [];
-    return `<div class="page-heading"><div><h1>الإعدادات والنسخ</h1><p>بيانات المطعم وإعدادات الفاتورة وحماية البيانات</p></div></div><div class="settings-grid"><section class="panel"><div class="panel-head"><div><h3>إعدادات المطعم</h3><p>تظهر هذه البيانات في الفواتير</p></div></div><form id="settingsForm" class="form-grid">${field('اسم المطعم','restaurantName',state.data.settings.restaurantName)}${field('العملة','currency',state.data.settings.currency)}${field('الضريبة %','taxRate',state.data.settings.taxRate,'number','min="0" max="100" step="0.1"')}${field('الخدمة %','serviceRate',state.data.settings.serviceRate,'number','min="0" max="100" step="0.1"')}<label class="field full"><span>عبارة أسفل الفاتورة</span><input name="receiptFooter" value="${esc(state.data.settings.receiptFooter||'')}"></label><label class="check-field full"><input type="checkbox" name="allowNegativeStock" ${state.data.settings.allowNegativeStock?'checked':''}> السماح بإتمام البيع عند نفاد المخزون</label><div class="form-actions full"><button class="btn btn-primary">حفظ الإعدادات</button></div></form></section><section class="panel"><div class="panel-head"><div><h3>النسخ الاحتياطي</h3><p>احفظ نسخة من بياناتك أو استعد نسخة سابقة</p></div></div><div class="backup-actions"><button class="btn btn-primary" data-action="make-backup">إنشاء نسخة احتياطية الآن</button><button class="btn btn-outline" data-action="restore-backup">استعادة نسخة من ملف</button><button class="btn btn-outline" data-action="show-folder">فتح مجلد البيانات</button></div><div class="backup-note">تُحفظ قاعدة بيانات المطعم في ملف محلي بجانب البرنامج عند تشغيل النسخة المحمولة.</div></section></div><section class="panel info-panel"><div class="panel-head"><div><h3>حول النظام</h3><p>نسخة مستقلة تعمل محليًا</p></div><span class="status green">مستقل</span></div><div class="about-grid"><div><span>التفعيل</span><b>غير مطلوب</b></div><div><span>واتساب</span><b>غير مستخدم</b></div><div><span>الاتصال بالإنترنت</span><b>غير مطلوب</b></div><div><span>تخزين البيانات</span><b>على الجهاز</b></div></div></section>`;
+    return `<div class="page-heading"><div><h1>الإعدادات والنسخ</h1><p>بيانات المطعم وإعدادات الفاتورة وحماية البيانات</p></div></div><div class="settings-grid"><section class="panel"><div class="panel-head"><div><h3>إعدادات المطعم</h3><p>تظهر هذه البيانات في الفواتير</p></div></div><form id="settingsForm" class="form-grid">${field('اسم المطعم','restaurantName',state.data.settings.restaurantName)}${field('العملة','currency',state.data.settings.currency)}${field('الضريبة %','taxRate',state.data.settings.taxRate,'number','min="0" max="100" step="0.1"')}${field('الخدمة %','serviceRate',state.data.settings.serviceRate,'number','min="0" max="100" step="0.1"')}${field('رسوم التوصيل','deliveryFee',state.data.settings.deliveryFee||0,'number','min="0" step="0.01"')}<label class="field full"><span>عبارة أسفل الفاتورة</span><input name="receiptFooter" value="${esc(state.data.settings.receiptFooter||'')}"></label><label class="check-field full"><input type="checkbox" name="allowNegativeStock" ${state.data.settings.allowNegativeStock?'checked':''}> السماح بإتمام البيع عند نفاد المخزون</label><div class="form-actions full"><button class="btn btn-primary">حفظ الإعدادات</button></div></form></section><section class="panel"><div class="panel-head"><div><h3>النسخ الاحتياطي</h3><p>احفظ نسخة من بياناتك أو استعد نسخة سابقة</p></div></div><div class="backup-actions"><button class="btn btn-primary" data-action="make-backup">إنشاء نسخة احتياطية الآن</button><button class="btn btn-outline" data-action="restore-backup">استعادة نسخة من ملف</button><button class="btn btn-outline" data-action="show-folder">فتح مجلد البيانات</button></div><div class="backup-note">تُحفظ قاعدة بيانات المطعم في ملف محلي بجانب البرنامج عند تشغيل النسخة المحمولة.</div></section></div><section class="panel info-panel"><div class="panel-head"><div><h3>حول النظام</h3><p>نسخة مستقلة تعمل محليًا</p></div><span class="status green">مستقل</span></div><div class="about-grid"><div><span>التفعيل</span><b>غير مطلوب</b></div><div><span>واتساب</span><b>غير مستخدم</b></div><div><span>الاتصال بالإنترنت</span><b>غير مطلوب</b></div><div><span>تخزين البيانات</span><b>على الجهاز</b></div></div></section>`;
   }
 
   function bindPage() {
@@ -182,7 +182,7 @@
     const type=e.target.closest('[data-type]'); if(type){state.cartType=type.dataset.type;render();return;}
     const btn=e.target.closest('[data-action]'); if(!btn)return;
     const action=btn.dataset.action, key=btn.dataset.id;
-    if(action==='go-pos')return go('pos'); if(action==='go-materials')return go('materials'); if(action==='go-orders')return go('orders'); if(action==='go-kitchen')return go('kitchen'); if(action==='go-products')return go('products'); if(action==='go-inventory')return go('inventory'); if(action==='go-settings')return go('settings');
+    if(action==='go-pos')return go('pos'); if(action==='go-materials')return go('materials'); if(action==='go-materials')return go('materials'); if(action==='go-orders')return go('orders'); if(action==='go-kitchen')return go('kitchen'); if(action==='go-products')return go('products'); if(action==='go-inventory')return go('inventory'); if(action==='go-settings')return go('settings');
     if(action==='add-cart') { const p=state.data.products.find(x=>x.id===key); if(!p)return; const line=state.cart.find(x=>x.productId===key); if(line)line.qty++;else state.cart.push({productId:p.id,name:p.name,price:Number(p.price),cost:Number(p.cost||0),qty:1});render();return; }
     if(action==='add-combo'){const combo=state.data.combos.find(x=>x.id===key&&x.active!==false);if(!combo)return;const line=state.cart.find(x=>x.comboId===key);if(line)line.qty++;else state.cart.push({comboId:combo.id,name:combo.name,price:Number(combo.price||0),cost:combo.items.reduce((n,it)=>n+Number(state.data.products.find(p=>p.id===it.productId)?.cost||0)*Number(it.quantity||0),0),qty:1,comboItems:combo.items.map(it=>({...it}))});render();return;}
     if(action==='qty-plus'||action==='qty-minus'){const line=state.cart.find(x=>x.productId===key||x.comboId===key);if(line){line.qty+=action==='qty-plus'?1:-1;if(line.qty<1)state.cart=state.cart.filter(x=>x!==line);}return render();}
@@ -190,7 +190,7 @@
     if(action==='clear-cart'){state.cart=[];state.discount=0;return render();}
     if(action==='checkout')return checkout();
     if(action==='order-status') {const o=state.data.orders.find(x=>x.id===key);if(!o)return;o.status=({new:'preparing',preparing:'ready',ready:'served'})[o.status]||o.status;if(o.status==='served'&&o.tableId){const t=state.data.tables.find(x=>x.id===o.tableId);if(t)t.status='available';}await persist('تم تحديث حالة الطلب');return render();}
-    if(action==='cancel-order'){const o=state.data.orders.find(x=>x.id===key);if(o&&confirm('إلغاء الطلب وإرجاع الكميات إلى المخزون؟')){o.status='canceled';o.items.forEach(i=>{const remaining=Math.max(0,Number(i.qty||0)-Number(i.returnedQuantity||0));if(i.comboItems){i.comboItems.forEach(it=>{const p=state.data.products.find(x=>x.id===it.productId);if(p)p.stock=Number(p.stock||0)+Number(it.quantity||0)*remaining;});}else{const p=state.data.products.find(x=>x.id===i.productId);if(p)p.stock=Number(p.stock||0)+remaining;}});if(o.tableId){const t=state.data.tables.find(x=>x.id===o.tableId);if(t)t.status='available';}await persist('تم إلغاء الطلب');render();}return;}
+    if(action==='cancel-order'){const o=state.data.orders.find(x=>x.id===key);if(o&&confirm('إلغاء الطلب وإرجاع الكميات إلى المخزون؟')){o.status='canceled';o.items.forEach(i=>{const remaining=Math.max(0,Number(i.qty||0)-Number(i.returnedQuantity||0));if(remaining>0)applyStockChange({...i,qty:remaining},1);});if(o.tableId){const t=state.data.tables.find(x=>x.id===o.tableId);if(t)t.status='available';}await persist('تم إلغاء الطلب');render();}return;}
     if(action==='view-order')return viewOrder(key);
     if(action==='restore-record')return restoreDeletedRecord(key);
     if(action==='add-recipe')return recipeForm();
@@ -225,6 +225,30 @@
     if(action==='pay-supplier')return supplierPaymentForm();
   }
 
+
+  function stockRequirementsForItem(line){
+    const parts=line.comboItems||[{productId:line.productId,quantity:1}],requirements=[];
+    for(const part of parts){
+      const product=state.data.products.find(p=>p.id===part.productId);if(!product)continue;
+      const qty=Number(part.quantity||1)*Number(line.qty||1);
+      if(product.inventoryType==='none')continue;
+      const recipeRows=product.inventoryType==='recipe'?state.data.recipes.filter(r=>r.productId===product.id):[];
+      if(recipeRows.length){
+        for(const recipe of recipeRows){
+          const material=state.data.rawMaterials.find(m=>m.id===recipe.materialId);
+          if(material)requirements.push({kind:'material',item:material,amount:Number(recipe.quantity||0)*qty});
+        }
+      }else requirements.push({kind:'product',item:product,amount:qty});
+    }
+    return requirements;
+  }
+  function applyStockChange(line,direction){
+    for(const requirement of stockRequirementsForItem(line)){
+      const item=requirement.item;
+      item.stock=Math.max(0,Number(item.stock||0)+(direction*requirement.amount));
+    }
+  }
+
   async function checkout() {
     if(!state.cart.length)return toast('أضف منتجات للطلب أولاً',true);
     if(state.cartType==='dinein'&&!state.cartTable)return toast('اختر الطاولة أولاً',true);
@@ -234,12 +258,12 @@
     modal('تأكيد الدفع',`<form id="checkoutForm" class="form-grid">${selectField('طريقة الدفع','payment',options,'cash')}${selectField('العميل','customerId',[{value:'',label:'عميل نقدي'},...state.data.customers.map(c=>({value:c.id,label:c.name}))],'') }${field('المبلغ المدفوع الآن','paidAmount',total,'number','min="0" step="0.01"')}${state.cartType==='delivery'?field('اسم مستلم الطلب','deliveryCustomer','')+field('رقم هاتف المستلم','deliveryPhone','')+field('عنوان التوصيل','deliveryAddress',''):''}<label class="field full"><span>ملاحظات للمطبخ</span><textarea name="notes" rows="2"></textarea></label><div class="checkout-total full"><span>الإجمالي المستحق</span><strong>${money(total)}</strong></div></form>`,`<button class="btn btn-outline" data-close-modal>رجوع</button><button class="btn btn-primary" id="confirmCheckout">تأكيد وحفظ الطلب</button>`);
     $('#confirmCheckout').onclick=async()=>{
       const form=$('#checkoutForm'),v=Object.fromEntries(new FormData(form).entries());
-      if(!state.data.settings.allowNegativeStock){for(const line of state.cart){const parts=line.comboItems?line.comboItems.map(it=>({p:state.data.products.find(p=>p.id===it.productId),q:Number(it.quantity||0)*line.qty})):[{p:state.data.products.find(p=>p.id===line.productId),q:line.qty}];for(const part of parts){if(!part.p||Number(part.p.stock||0)<part.q)return toast('الكمية غير كافية للمكون: '+(part.p?.name||line.name),true);}}}
+      if(!state.data.settings.allowNegativeStock){for(const line of state.cart){for(const requirement of stockRequirementsForItem(line)){if(Number(requirement.item.stock||0)<requirement.amount)return toast('الكمية غير كافية: '+requirement.item.name,true);}}}
       const number='SF-'+String(state.data.orders.length+1).padStart(5,'0');
       const paid=v.payment==='credit'?Math.min(total,Math.max(0,Number(v.paidAmount||0))):total;
       if(v.payment==='credit'&&paid<total&&!v.customerId)return toast('اختر العميل لتسجيل المبلغ المتبقي على الحساب',true);
       const order={id:id('order'),number,createdAt:new Date().toISOString(),type:state.cartType,tableId:state.cartType==='dinein'?state.cartTable:'',deliveryFee:deliveryFee||0,items:state.cart.map(x=>({...x})),subtotal,discount,tax,service,total,paid,due:Math.max(0,total-paid),payment:v.payment,customerId:v.customerId||'',deliveryCustomer:v.deliveryCustomer||'',deliveryPhone:v.deliveryPhone||'',deliveryAddress:v.deliveryAddress||'',notes:v.notes||'',status:'new'};
-      state.data.orders.push(order);order.items.forEach(i=>{if(i.comboItems){i.comboItems.forEach(it=>{const p=state.data.products.find(x=>x.id===it.productId);if(p)p.stock=Math.max(0,Number(p.stock||0)-Number(it.quantity||0)*i.qty);});}else{const p=state.data.products.find(x=>x.id===i.productId);if(p)p.stock=Math.max(0,Number(p.stock||0)-i.qty);}});
+      state.data.orders.push(order);order.items.forEach(i=>applyStockChange(i,-1));
       if(paid>0){const walletKind=v.payment==='card'?'bank':v.payment==='wallet'?'electronic':'cash';const wallet=state.data.wallets.find(x=>x.kind===walletKind)||state.data.wallets[0];if(wallet){wallet.balance=Number(wallet.balance||0)+paid;state.data.walletTransactions.push({id:id('wallet-tx'),walletId:wallet.id,kind:'deposit',amount:paid,reason:'تحصيل الفاتورة '+number,createdAt:new Date().toISOString()});}}
       if(order.tableId){const t=state.data.tables.find(x=>x.id===order.tableId);if(t)t.status='occupied';}
       state.cart=[];state.discount=0;state.cartTable='';state.cartType='takeaway';closeModal();await persist(`تم حفظ الطلب ${number}`);go('kitchen');
@@ -247,9 +271,9 @@
   }
 
   function productForm(productId) {
-    const p=state.data.products.find(x=>x.id===productId)||{name:'',categoryId:state.data.categories[0]?.id||'',price:0,cost:0,stock:0,active:true};
-    modal(productId?'تعديل المنتج':'إضافة منتج',`<form id="entityForm" class="form-grid">${field('اسم المنتج','name',p.name)}${selectField('التصنيف','categoryId',state.data.categories.map(c=>({value:c.id,label:c.name})),p.categoryId)}${field('سعر البيع','price',p.price,'number','min="0" step="0.01"')}${field('تكلفة الشراء','cost',p.cost,'number','min="0" step="0.01"')}${field('الكمية الحالية','stock',p.stock,'number','min="0" step="1"')}<label class="check-field full"><input type="checkbox" name="active" ${p.active!==false?'checked':''}> المنتج نشط ويظهر في نقطة البيع</label></form>`,`<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ المنتج</button>`);
-    $('#saveEntity').onclick=async()=>{const f=$('#entityForm'),v=Object.fromEntries(new FormData(f).entries());if(!v.name?.trim())return toast('اكتب اسم المنتج',true);const obj={...p,name:v.name.trim(),categoryId:v.categoryId,price:Number(v.price||0),cost:Number(v.cost||0),stock:Number(v.stock||0),active:f.elements.active.checked};if(productId)Object.assign(p,obj);else state.data.products.push({...obj,id:id('product')});closeModal();await persist('تم حفظ المنتج');render();};
+    const p=state.data.products.find(x=>x.id===productId)||{name:'',categoryId:state.data.categories[0]?.id||'',price:0,cost:0,stock:0,inventoryType:'stock',active:true};
+    modal(productId?'تعديل المنتج':'إضافة منتج',`<form id="entityForm" class="form-grid">${field('اسم المنتج','name',p.name)}${selectField('التصنيف','categoryId',state.data.categories.map(c=>({value:c.id,label:c.name})),p.categoryId)}${field('سعر البيع','price',p.price,'number','min="0" step="0.01"')}${field('تكلفة الشراء','cost',p.cost,'number','min="0" step="0.01"')}${selectField('إدارة المخزون','inventoryType',[{value:'stock',label:'حسب مخزون المنتج'},{value:'recipe',label:'حسب الوصفة والمواد الخام'},{value:'none',label:'بدون متابعة مخزون'}],p.inventoryType||'stock')}${field('الكمية الحالية','stock',p.stock,'number','min="0" step="1"')}<label class="check-field full"><input type="checkbox" name="active" ${p.active!==false?'checked':''}> المنتج نشط ويظهر في نقطة البيع</label></form>`,`<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ المنتج</button>`);
+    $('#saveEntity').onclick=async()=>{const f=$('#entityForm'),v=Object.fromEntries(new FormData(f).entries());if(!v.name?.trim())return toast('اكتب اسم المنتج',true);const obj={...p,name:v.name.trim(),categoryId:v.categoryId,price:Number(v.price||0),cost:Number(v.cost||0),stock:Number(v.stock||0),inventoryType:v.inventoryType||'stock',active:f.elements.active.checked};if(productId)Object.assign(p,obj);else state.data.products.push({...obj,id:id('product')});closeModal();await persist('تم حفظ المنتج');render();};
   }
   function categoriesForm(){modal('إدارة التصنيفات',`<div class="category-manage">${state.data.categories.map(c=>`<div><b>${esc(c.name)}</b><button class="btn btn-danger-light" data-remove-category="${c.id}">حذف</button></div>`).join('')}<form id="categoryForm" class="inline-add"><input name="name" placeholder="اسم التصنيف الجديد"><button class="btn btn-primary">إضافة</button></form></div>`,'<button class="btn btn-outline" data-close-modal>إغلاق</button>');$('#categoryForm').onsubmit=async e=>{e.preventDefault();const name=new FormData(e.target).get('name').trim();if(!name)return;state.data.categories.push({id:id('cat'),name});await persist('تم إضافة التصنيف');categoriesForm();};$$('[data-remove-category]').forEach(b=>b.onclick=async()=>{const cat=state.data.categories.find(c=>c.id===b.dataset.removeCategory);if(state.data.products.some(p=>p.categoryId===cat.id))return toast('لا يمكن حذف تصنيف مرتبط بمنتجات',true);state.data.categories=state.data.categories.filter(c=>c.id!==cat.id);await persist('تم حذف التصنيف');categoriesForm();});}
   function tableForm(tableId){
@@ -364,8 +388,7 @@
       const order=state.data.orders.find(x=>x.id===v.orderId),line=order&&order.items[Number(v.itemIndex)],q=Number(v.quantity);
       if(!line||q<1||q>Math.max(0,Number(line.qty)-Number(line.returnedQuantity||0)))return toast('الكمية أكبر من المتبقي القابل للمرتجع',true),false;
       const amount=q*Number(line.price||0);if(amount>Number(order.paid||0))return toast('لا يمكن رد مبلغ أكبر من المدفوع',true),false;
-      if(line.comboItems)line.comboItems.forEach(it=>{const p=state.data.products.find(x=>x.id===it.productId);if(p)p.stock=Number(p.stock||0)+Number(it.quantity||0)*q;});
-      else{const p=state.data.products.find(x=>x.id===line.productId);if(p)p.stock=Number(p.stock||0)+q;}
+      applyStockChange({...line,qty:q},1);
       line.returnedQuantity=Number(line.returnedQuantity||0)+q;order.returnedAmount=Number(order.returnedAmount||0)+amount;
       order.subtotal=Math.max(0,Number(order.subtotal||0)-amount);order.total=Math.max(0,Number(order.total||0)-amount);
       order.paid=Math.max(0,Number(order.paid||0)-amount);order.due=Math.max(0,order.total-order.paid);
@@ -482,7 +505,7 @@
     if(!state.data.products.length||!state.data.rawMaterials.length)return toast('أضف منتجات ومواد خام أولاً',true);
     advancedModal('إضافة مكون وصفة',selectField('المنتج','productId',advOptions(state.data.products),state.data.products[0].id)+selectField('المادة الخام','materialId',advOptions(state.data.rawMaterials),state.data.rawMaterials[0].id)+field('الكمية المستخدمة في المنتج الواحد','quantity','1','number','min="0.001" step="0.001'),'حفظ المكون',v=>{
       const quantity=Number(v.quantity);if(quantity<=0)return toast('أدخل كمية صحيحة',true),false;
-      state.data.recipes.push({...v,id:id('recipe'),quantity,createdAt:new Date().toISOString()});
+      state.data.recipes.push({...v,id:id('recipe'),quantity,createdAt:new Date().toISOString()});const product=state.data.products.find(p=>p.id===v.productId);if(product)product.inventoryType='recipe';
     });
   }
   function renderCosting(){
