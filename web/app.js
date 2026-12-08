@@ -8,7 +8,7 @@
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const fmtDate = value => value ? new Date(value).toLocaleString('ar-EG') : '—';
   const state = { page: 'dashboard', data: null, currentUser: null, category: 'all', cart: [], cartType: 'takeaway', cartTable: '', cartCaptain: '', captainTab: 'account', captainFrom: '', captainTo: '', captainShift: '', discount: 0, discountCode:'', search: '' };
-  const titles = { captains: 'الكباتن وحساباتهم', dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير', paymentsReport:'تقرير المدفوعات', refundsReport:'تقرير المرتجعات' };
+  const titles = { managerLogs: 'سجل نشاط المدير', captains: 'الكباتن وحساباتهم', dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير', paymentsReport:'تقرير المدفوعات', refundsReport:'تقرير المرتجعات' };
   const page = $('#page');
   const modalRoot = $('#modalRoot');
 
@@ -42,7 +42,7 @@
     staff:'manager-only', roles:'manager-only', settings:'settings', shifts:'shifts', purchases:'purchases',
     materials:'materials', couriers:'couriers', returns:'returns', payments:'payments',
     payroll:'payroll', discounts:'discounts', accounts:'accounts', costing:'products',
-    sales:'reports', deleted:'roles', paymentsReport:'reports', refundsReport:'reports', captains:'captains'
+    sales:'reports', deleted:'roles', managerLogs:'manager-only', paymentsReport:'reports', refundsReport:'reports', captains:'captains'
   };
   function canAccessPage(name) {
     if (!state.currentUser) return false;
@@ -127,7 +127,7 @@
   async function render() {
     if (!state.data || !state.currentUser) return;
     $('#pageTitle').textContent = titles[state.page];
-    const map = { captains: renderCaptains, dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos, costing:renderCosting, deleted:renderDeleted, sales:renderSales, paymentsReport:renderPaymentsReport, refundsReport:renderRefundsReport };
+    const map = { managerLogs: renderManagerLogs, captains: renderCaptains, dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos, costing:renderCosting, deleted:renderDeleted, sales:renderSales, paymentsReport:renderPaymentsReport, refundsReport:renderRefundsReport };
     page.innerHTML = (map[state.page] || renderDashboard)();
     bindPage();
     if (state.page === 'settings') { loadPrinterOptions(); loadMobileStatus(); }
@@ -326,13 +326,13 @@
     if(action==='clear-cart'){state.cart=[];state.discount=0;state.discountCode='';return render();}
     if(action==='checkout')return checkout();
     if(action==='order-status') {const o=state.data.orders.find(x=>x.id===key);if(!o)return;o.status=({new:'preparing',preparing:'ready',ready:'served'})[o.status]||o.status;if(o.status==='served'&&o.tableId){const t=state.data.tables.find(x=>x.id===o.tableId);if(t)t.status='available';}await persist('تم تحديث حالة الطلب');return render();}
-    if(action==='cancel-order'){const o=state.data.orders.find(x=>x.id===key);if(o&&confirm('إلغاء الطلب وإرجاع الكميات إلى المخزون؟')){o.status='canceled';o.items.forEach(i=>{const remaining=Math.max(0,Number(i.qty||0)-Number(i.returnedQuantity||0));if(remaining>0)applyStockChange({...i,qty:remaining},1);});if(o.tableId){const t=state.data.tables.find(x=>x.id===o.tableId);if(t)t.status='available';}await persist('تم إلغاء الطلب');render();}return;}
+    if(action==='cancel-order'){const o=state.data.orders.find(x=>x.id===key);if(o&&confirm('إلغاء الطلب وإرجاع الكميات إلى المخزون؟')){logManagerAction('order-cancel','إلغاء طلب/فاتورة: '+o.number,o.id);o.status='canceled';o.items.forEach(i=>{const remaining=Math.max(0,Number(i.qty||0)-Number(i.returnedQuantity||0));if(remaining>0)applyStockChange({...i,qty:remaining},1);});if(o.tableId){const t=state.data.tables.find(x=>x.id===o.tableId);if(t)t.status='available';}await persist('تم إلغاء الطلب');render();}return;}
     if(action==='view-order')return viewOrder(key);
     if(action==='edit-order')return editOrderForm(key);
     if(action==='apply-discount-code')return applyDiscountCode();
     if(action==='restore-record')return restoreDeletedRecord(key);
     if(action==='add-recipe')return recipeForm();
-    if(action==='add-product')return productForm(); if(action==='edit-product')return productForm(key); if(action==='delete-product'){const p=state.data.products.find(x=>x.id===key);if(p&&confirm(`نقل المنتج ${p.name} إلى المحذوفات؟`)){archiveDeletedRecord('products',p);state.data.products=state.data.products.filter(x=>x.id!==key);await persist('تم نقل المنتج إلى المحذوفات');render();}return;}
+    if(action==='add-product')return productForm(); if(action==='edit-product')return productForm(key); if(action==='delete-product'){const p=state.data.products.find(x=>x.id===key);if(p&&confirm(`نقل المنتج ${p.name} إلى المحذوفات؟`)){logManagerAction('product-delete','حذف منتج: '+p.name,p.id);archiveDeletedRecord('products',p);state.data.products=state.data.products.filter(x=>x.id!==key);await persist('تم نقل المنتج إلى المحذوفات');render();}return;}
     if(action==='manage-categories')return categoriesForm();
     if(action==='add-table')return tableForm();if(action==='edit-table')return tableForm(key);if(action==='add-hall')return hallForm();if(action==='toggle-table'){const t=state.data.tables.find(x=>x.id===key);if(t){t.status=t.status==='occupied'?'available':'occupied';await persist('تم تحديث حالة الطاولة');render();}return;}
     if(action==='stock-adjust')return stockForm();if(action==='stock-one')return stockForm(key);
@@ -436,7 +436,7 @@
   function productForm(productId) {
     const p=state.data.products.find(x=>x.id===productId)||{name:'',categoryId:state.data.categories[0]?.id||'',price:0,cost:0,stock:0,inventoryType:'stock',active:true};
     modal(productId?'تعديل المنتج':'إضافة منتج',`<form id="entityForm" class="form-grid">${field('اسم المنتج','name',p.name)}${selectField('التصنيف','categoryId',state.data.categories.map(c=>({value:c.id,label:c.name})),p.categoryId)}${field('سعر البيع','price',p.price,'number','min="0" step="0.01"')}${field('تكلفة الشراء','cost',p.cost,'number','min="0" step="0.01"')}${selectField('إدارة المخزون','inventoryType',[{value:'stock',label:'حسب مخزون المنتج'},{value:'recipe',label:'حسب الوصفة والمواد الخام'},{value:'none',label:'بدون متابعة مخزون'}],p.inventoryType||'stock')}${field('الكمية الحالية','stock',p.stock,'number','min="0" step="1"')}<label class="field full"><span>الإضافات الاختيارية (اسم|السعر في كل سطر)</span><textarea name="addOnsText" rows="3">${esc((p.addOns||[]).map(a=>a.name+'|'+Number(a.price||0)).join('\n'))}</textarea></label><label class="check-field full"><input type="checkbox" name="active" ${p.active!==false?'checked':''}> المنتج نشط ويظهر في نقطة البيع</label></form>`,`<button class="btn btn-outline" data-close-modal>إلغاء</button><button class="btn btn-primary" id="saveEntity">حفظ المنتج</button>`);
-    $('#saveEntity').onclick=async()=>{const f=$('#entityForm'),v=Object.fromEntries(new FormData(f).entries());if(!v.name?.trim())return toast('اكتب اسم المنتج',true);const obj={...p,name:v.name.trim(),categoryId:v.categoryId,price:Number(v.price||0),cost:Number(v.cost||0),stock:Number(v.stock||0),inventoryType:v.inventoryType||'stock',addOns:String(v.addOnsText||'').split(/\r?\n/).map(line=>{const x=line.trim().split('|');return {id:id('addon'),name:(x[0]||'').trim(),price:Math.max(0,Number(x[1]||0))};}).filter(x=>x.name),active:f.elements.active.checked};if(productId)Object.assign(p,obj);else state.data.products.push({...obj,id:id('product')});closeModal();await persist('تم حفظ المنتج');render();};
+    $('#saveEntity').onclick=async()=>{const f=$('#entityForm'),v=Object.fromEntries(new FormData(f).entries());if(!v.name?.trim())return toast('اكتب اسم المنتج',true);const obj={...p,name:v.name.trim(),categoryId:v.categoryId,price:Number(v.price||0),cost:Number(v.cost||0),stock:Number(v.stock||0),inventoryType:v.inventoryType||'stock',addOns:String(v.addOnsText||'').split(/\r?\n/).map(line=>{const x=line.trim().split('|');return {id:id('addon'),name:(x[0]||'').trim(),price:Math.max(0,Number(x[1]||0))};}).filter(x=>x.name),active:f.elements.active.checked};if(productId){logManagerAction('product-edit','تعديل منتج: '+obj.name,productId);Object.assign(p,obj);}else{const newProduct={...obj,id:id('product')};state.data.products.push(newProduct);logManagerAction('product-add','إضافة منتج: '+obj.name,newProduct.id);}closeModal();await persist('تم حفظ المنتج');render();};
   }
   function categoriesForm(){modal('إدارة التصنيفات',`<div class="category-manage">${state.data.categories.map(c=>`<div><b>${esc(c.name)}</b><button class="btn btn-danger-light" data-remove-category="${c.id}">حذف</button></div>`).join('')}<form id="categoryForm" class="inline-add"><input name="name" placeholder="اسم التصنيف الجديد"><button class="btn btn-primary">إضافة</button></form></div>`,'<button class="btn btn-outline" data-close-modal>إغلاق</button>');$('#categoryForm').onsubmit=async e=>{e.preventDefault();const name=new FormData(e.target).get('name').trim();if(!name)return;state.data.categories.push({id:id('cat'),name});await persist('تم إضافة التصنيف');categoriesForm();};$$('[data-remove-category]').forEach(b=>b.onclick=async()=>{const cat=state.data.categories.find(c=>c.id===b.dataset.removeCategory);if(state.data.products.some(p=>p.categoryId===cat.id))return toast('لا يمكن حذف تصنيف مرتبط بمنتجات',true);state.data.categories=state.data.categories.filter(c=>c.id!==cat.id);await persist('تم حذف التصنيف');categoriesForm();});}
   function tableForm(tableId){
@@ -484,7 +484,7 @@
       if(state.data.employees.some(x=>x.id!==staffId&&String(x.code||'').toLowerCase()===v.code.trim().toLowerCase()))return toast('كود الدخول مستخدم لموظف آخر',true);
       Object.assign(e,{name:v.name.trim(),code:v.code.trim(),role:v.role,active:f.elements.active.checked});
       if(v.pin.trim())e.pin=v.pin.trim();
-      if(!staffId)state.data.employees.push({...e,id:id('employee')});
+      if(!staffId){state.data.employees.push({...e,id:id('employee')});if(e.role==='مدير')logManagerAction('manager-add','إضافة مدير: '+e.name,e.id);}else if(e.role==='مدير'&&v.pin.trim())logManagerAction('manager-password','تغيير كلمة مرور المدير: '+e.name,e.id);
       closeModal();await persist('تم حفظ الموظف');render();
     };
   }
@@ -512,7 +512,7 @@
       const total=taxable+tax+service+fee;
       if(total<currentPaid)return toast('الإجمالي الجديد أقل من المبلغ المدفوع؛ استخدم المرتجعات لرد الفرق',true),false;
       Object.assign(order,{discount,tax,service,deliveryFee:fee,total,due:Math.max(0,total-currentPaid),paid:currentPaid,notes:v.notes||'',deliveryCustomer:v.deliveryCustomer||order.deliveryCustomer||'',deliveryPhone:v.deliveryPhone||order.deliveryPhone||'',deliveryAddress:v.deliveryAddress||order.deliveryAddress||'',editedAt:new Date().toISOString()});
-      state.data.auditLog.push({id:id('audit'),type:'invoice-edit',recordId:order.id,number:order.number,createdAt:new Date().toISOString()});
+      logManagerAction('order-edit','تعديل طلب/فاتورة: '+order.number,order.id);
     });
   }
   function printDocument(title,body) {
@@ -917,6 +917,18 @@
       return '<tr><td>'+esc(p.name)+'</td><td>'+money(cost)+'</td><td>'+money(price)+'</td><td>'+money(margin)+'</td><td>'+ratio.toFixed(1)+'%</td><td>'+(parts.length?'حسب الوصفة':'تكلفة يدوية')+'</td></tr>';
     });
     return '<div class="page-heading"><div><h1>تكلفة الوصفات وهوامش الربح</h1><p>تكلفة المكونات مقارنة بسعر البيع</p></div><button class="btn btn-primary" data-action="go-materials">إدارة الوصفات والمواد</button></div><section class="panel"><div class="panel-head"><div><h3>تكلفة المنتجات</h3><p>تكلفة تقديرية حسب أسعار المواد المسجلة</p></div></div>'+advTable(['المنتج','تكلفة الوحدة','سعر البيع','هامش الربح','نسبة التكلفة','مصدر التكلفة'],rows)+'</section>';
+  }
+  function logManagerAction(type,label,recordId){
+    if(!state.currentUser?.isManager)return;
+    if(!Array.isArray(state.data.auditLog))state.data.auditLog=[];
+    state.data.auditLog.push({id:id('audit'),type,label:String(label||type),recordId:String(recordId||''),actor:state.currentUser.name||'المدير',source:'local',createdAt:new Date().toISOString()});
+    if(state.data.auditLog.length>300)state.data.auditLog=state.data.auditLog.slice(-300);
+  }
+  function renderManagerLogs(){
+    const allowed=new Set(['manager-add','manager-password','product-add','product-edit','product-delete','order-edit','order-cancel']);
+    const logs=[...(state.data.auditLog||[])].filter(x=>allowed.has(x.type)).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+    const rows=logs.map(x=>'<tr><td>'+fmtDate(x.createdAt)+'</td><td>'+esc(x.actor||'المدير')+'</td><td>'+esc(x.label||x.type)+'</td><td>'+(x.remoteSynced?'تمت المزامنة':'محلي')+'</td></tr>');
+    return '<div class="page-heading"><div><h1>سجل نشاط المدير</h1><p>يعرض فقط إضافة مدير وتعديلات المنتجات والطلبات وكلمة مرور المدير</p></div></div><section class="panel"><div class="panel-head"><div><h3>آخر العمليات</h3><p>'+logs.length+' عملية محفوظة على هذا الجهاز</p></div></div>'+advTable(['التاريخ والوقت','منفذ العملية','العملية','الحالة'],rows)+'</section>';
   }
   function archiveDeletedRecord(type,item){
     state.data.deletedRecords.push({id:id('deleted'),type,label:item.name||item.title||item.number||item.id,item:JSON.parse(JSON.stringify(item)),deletedAt:new Date().toISOString()});
