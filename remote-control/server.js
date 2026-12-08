@@ -176,6 +176,16 @@ const server = http.createServer(async (req, res) => {
         return json(res, 201, { client: adminClientView(client), clientToken: token });
       }
 
+      const tokenMatch = url.pathname.match(/^\\/api\\/admin\\/clients\\/([a-f0-9]+)\\/token$/i);
+      if (req.method === 'POST' && tokenMatch) {
+        const client = findClient(data, tokenMatch[1]);
+        if (!client) return json(res, 404, { error: 'العميل غير موجود' });
+        const token = crypto.randomBytes(32).toString('base64url');
+        client.tokenHash = hashToken(token);
+        writeData(data);
+        return json(res, 200, { client: adminClientView(client), clientToken: token });
+      }
+
       const managerMatch = url.pathname.match(/^\/api\/admin\/clients\/([a-f0-9]+)\/manager$/i);
       if (req.method === 'PUT' && managerMatch) {
         const body = await readBody(req);
