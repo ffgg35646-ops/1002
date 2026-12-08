@@ -405,7 +405,7 @@ ipcMain.handle('data:save', (event, data) => {
       if (key === 'roles' && previous.roles === undefined) {
         const bootstrapRoles = [
           { id: 'r-manager', name: 'مدير', permissions: ['all'] },
-          { id: 'r-supervisor', name: 'مشرف', permissions: ['dashboard','pos','kitchen','orders','tables','products','inventory','reservations','customers','accounts','purchases','materials','couriers','returns','payments','shifts','reports','expenses'] },
+          { id: 'r-supervisor', name: 'مشرف', permissions: ['dashboard','pos','kitchen','orders','tables','products','inventory','reservations','customers','accounts','purchases','materials','couriers','returns','payments','shifts','reports','expenses','captains'] },
           { id: 'r-cashier', name: 'كاشير', permissions: ['pos','orders','customers'] },
           { id: 'r-kitchen', name: 'مطبخ', permissions: ['kitchen'] }
         ];
