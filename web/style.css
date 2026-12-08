@@ -19,3 +19,9 @@
 .cart-discount .inline-add input{min-width:0;flex:1}
 .cart-discount small{display:block;color:var(--muted);font-size:10px;margin:7px 0}
 @media(max-width:600px){.permission-grid{grid-template-columns:1fr}.sidebar nav{overflow-y:auto}}
+
+
+.mixed-payment-grid{display:grid;grid-template-columns:1fr;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fbfcff}
+.mixed-payment-grid[hidden],.form-section-title[hidden]{display:none!important}
+.mixed-payment-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.7fr);gap:10px;align-items:end;padding-bottom:9px;border-bottom:1px solid var(--line)}
+.mixed-payment-row:last-child{padding-bottom:0;border:0}
