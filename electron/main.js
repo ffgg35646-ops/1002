@@ -477,8 +477,7 @@ ipcMain.handle('auth:login', (event, credentials) => {
   const data = readData();
   const staff = (data.employees || []).find(item => {
     if (item.active === false) return false;
-    const aliases = [item.code, item.login, item.username, item.id, item.name].filter(Boolean).map(value => String(value).trim().toLowerCase());
-    if (item.id === 'e-admin') aliases.push('admin');
+    const aliases = [item.code, item.login, item.username].filter(Boolean).map(value => String(value).trim().toLowerCase());
     return aliases.includes(code);
   });
   if (!staff || !verifyStaffPassword(staff, password)) {
@@ -655,10 +654,10 @@ ipcMain.handle('app:print', async (event, options = {}) => {
   }
 });
 
-app.whenReady().then(async () => {
+app.whenReady().then(() => {
   ensureStorage();
-  await syncRemoteControl();
   createWindow();
+  setTimeout(() => syncRemoteControl().catch(() => {}), 1500);
   remoteSyncTimer = setInterval(() => syncRemoteControl().catch(() => {}), 60_000);
   const savedSettings = readData().settings || {};
   if (savedSettings.mobileEnabled) startMobileServer(savedSettings.mobilePort || 17777).catch(() => {});
