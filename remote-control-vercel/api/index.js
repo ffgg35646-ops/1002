@@ -343,20 +343,10 @@ async function handleClientSync(req, res, collection) {
     if (migrated.modifiedCount !== 1 && Number(current.managerStorageVersion || 0) !== 1) {
       return json(res, 409, { error: 'تعذرت تهيئة ربط المدير؛ أعد المحاولة.' });
     }
-  } else if (localRevision === Number(current.managerRevision || 0) && !sameManager(incomingManager, current.manager)) {
-    const revision = Number(current.managerRevision || 0);
-    const update = await collection.updateOne(
-      { id: current.id, managerRevision: revision },
-      {
-        $set: { manager: incomingManager },
-        $inc: { managerRevision: 1 }
-      }
-    );
-    current = await collection.findOne({ id: current.id });
-    if (update.modifiedCount !== 1 && !current) {
-      return json(res, 409, { error: 'تعذرت قراءة حالة المدير بعد المزامنة؛ أعد المحاولة.' });
-    }
   }
+  // When revisions are equal, the owner-control server is authoritative.
+  // Never write the locally cached manager back to MongoDB: it may contain
+  // an old password that was changed directly from the owner control panel.
 
   if (localRevision > Number(current.managerRevision || 0)) {
     return json(res, 409, { error: 'Client revision is ahead of the control server.' });
