@@ -20,7 +20,7 @@ for (const relative of files) {
 const app = read('web/app.js');
 const html = read('web/index.html');
 const preload = read('electron/preload.js');
-const mapMatch = app.match(/const map = \{([\s\S]*?)\};/);
+const mapMatch = app.match(/const map = \{\s*dashboard\s*:[\s\S]*?\};/);
 if (!mapMatch) {
   failed = true;
   console.error('FAIL: page renderer map was not found.');
