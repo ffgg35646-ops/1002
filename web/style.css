@@ -4,3 +4,18 @@
 @media(max-width:900px){.sidebar{width:68px;padding:18px 8px}.brand{padding:0 4px 24px}.brand>div:last-child,.side-label,.nav-item:not(.active){font-size:0}.brand>div:last-child{display:none}.nav-item{justify-content:center;padding:12px 4px}.nav-item span{font-size:19px}.sidebar-bottom{font-size:0;text-align:center;padding:12px 0}.sidebar-bottom small{display:none}.topbar{padding:0 18px}.page-content{padding:20px}.dashboard-grid,.settings-grid{grid-template-columns:1fr}.pos-layout{grid-template-columns:1fr}.cart-panel{position:static}.stats-grid{grid-template-columns:repeat(2,1fr)}.table-cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){.topbar{height:65px}.offline-pill,.user-chip small{display:none}.page-heading{align-items:flex-start}.page-heading h1{font-size:18px}.page-heading p{font-size:9px}.stats-grid,.stats-grid.three{grid-template-columns:1fr 1fr;gap:8px}.stat-card{padding:12px}.stat-card>strong{font-size:17px}.product-grid{grid-template-columns:repeat(2,1fr)}.table-cards,.kitchen-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.field.full,.check-field.full,.form-actions.full{grid-column:auto}.about-grid{grid-template-columns:1fr 1fr}.heading-actions{flex-direction:column}.notice-strip{align-items:flex-start;flex-wrap:wrap}.notice-strip .btn{margin-right:25px}.page-content{padding:15px 12px}.sidebar{width:55px}.top-actions{gap:6px}.breadcrumb{font-size:10px}}
 @media print{body{background:#fff}.sidebar,.topbar,.footer,.modal-head,.modal-actions{display:none!important}.modal-backdrop{position:static;background:#fff;padding:0}.modal{box-shadow:none;border:0;width:100%;max-height:none}.modal-body{padding:0}.receipt{color:#000}}
+
+
+/* Additional administration modules */
+.sidebar{overflow-y:auto}
+.sidebar nav{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:#52627a transparent}
+.permission-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fbfcff}
+.form-section-title{font-size:12px;font-weight:800;color:var(--ink);padding:8px 0 2px}
+.form-grid .field textarea{width:100%;min-height:82px;border:1px solid #e4eaf2;border-radius:9px;padding:10px;background:#fff;color:var(--ink);resize:vertical}
+.form-grid .field textarea:focus{outline:2px solid #d8e5ff;border-color:var(--blue)}
+.table-card-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.table-card-actions .btn{padding:7px 9px;font-size:10px}
+.cart-discount .inline-add{display:flex;align-items:center;gap:7px}
+.cart-discount .inline-add input{min-width:0;flex:1}
+.cart-discount small{display:block;color:var(--muted);font-size:10px;margin:7px 0}
+@media(max-width:600px){.permission-grid{grid-template-columns:1fr}.sidebar nav{overflow-y:auto}}
