@@ -8,7 +8,7 @@
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const fmtDate = value => value ? new Date(value).toLocaleString('ar-EG') : '—';
   const state = { page: 'dashboard', data: null, category: 'all', cart: [], cartType: 'takeaway', cartTable: '', discount: 0, discountCode:'', search: '' };
-  const titles = { dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير' };
+  const titles = { dashboard: 'الرئيسية', pos: 'نقطة البيع', kitchen: 'شاشة المطبخ', orders: 'الطلبات والفواتير', tables: 'الطاولات', products: 'المنتجات والمنيو', inventory: 'المخزون', reservations: 'الحجوزات', customers: 'العملاء', reports: 'التقارير', expenses: 'المصروفات', staff: 'الموظفون', settings: 'الإعدادات والنسخ', shifts:'الورديات والخزينة', purchases:'المشتريات والموردون', materials:'المواد الخام والوصفات', couriers:'الدليفري والطيارون', returns:'المرتجعات', payments:'طرق الدفع والمحافظ', payroll:'الحضور والمرتبات', discounts:'الخصومات والعروض', roles:'الأدوار والصلاحيات', accounts:'حسابات العملاء والموردين', combos:'الكومبو والعروض المجمعة', costing:'تكلفة الوصفات', deleted:'المحذوفات والاستعادة', sales:'تقرير المبيعات بالفواتير', paymentsReport:'تقرير المدفوعات', refundsReport:'تقرير المرتجعات' };
   const page = $('#page');
   const modalRoot = $('#modalRoot');
 
@@ -58,7 +58,7 @@
   async function render() {
     if (!state.data) return;
     $('#pageTitle').textContent = titles[state.page];
-    const map = { dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos, costing:renderCosting, deleted:renderDeleted, sales:renderSales };
+    const map = { dashboard: renderDashboard, pos: renderPOS, kitchen: renderKitchen, orders: renderOrders, tables: renderTables, products: renderProducts, inventory: renderInventory, reservations: renderReservations, customers: renderCustomers, reports: renderReports, expenses: renderExpenses, staff: renderStaff, settings: renderSettings, shifts:renderShifts, purchases:renderPurchases, materials:renderMaterials, couriers:renderCouriers, returns:renderReturns, payments:renderPayments, payroll:renderPayroll, discounts:renderDiscounts, roles:renderRoles, accounts:renderAccounts, combos:renderCombos, costing:renderCosting, deleted:renderDeleted, sales:renderSales, paymentsReport:renderPaymentsReport, refundsReport:renderRefundsReport };
     page.innerHTML = (map[state.page] || renderDashboard)();
     bindPage();
   }
@@ -216,6 +216,7 @@
     if(action==='add-staff')return staffForm();if(action==='edit-staff')return staffForm(key);if(action==='delete-staff'){const r=state.data.employees.find(x=>x.id===key);if(r&&r.id!=='e-admin')archiveDeletedRecord('employees',r);state.data.employees=state.data.employees.filter(x=>x.id!==key);await persist('تم نقل الموظف إلى المحذوفات');render();return;}
     if(action==='make-backup')return makeBackup();if(action==='restore-backup')return restoreBackup();if(action==='show-folder'){await window.sufra.showDataFolder();return;}
     if(action==='export-report'||action==='export-sales')return exportReport();
+    if(action==='export-refunds')return exportRefundReport();
     if(action==='open-shift')return openShiftForm();
     if(action==='close-shift')return closeShiftForm();
     if(action==='add-supplier')return supplierForm();
@@ -652,6 +653,36 @@
     const payments=['cash','card','wallet','credit'].map(k=>{const list=orders.filter(o=>o.payment===k);return '<tr><td>'+paymentName(k)+'</td><td>'+list.length+'</td><td>'+money(list.reduce((n,o)=>n+Number(o.paid===undefined?o.total:o.paid),0))+'</td></tr>';});
     const rows=orders.map(o=>'<tr><td>'+esc(o.number)+'</td><td>'+fmtDate(o.createdAt)+'</td><td>'+esc(o.type==='delivery'?'دليفري':o.type==='dinein'?tableName(o.tableId):'سفري')+'</td><td>'+money(o.total)+'</td><td>'+money(o.paid===undefined?o.total:o.paid)+'</td><td>'+money(o.due||0)+'</td><td>'+paymentName(o.payment)+'</td><td>'+actionButton('عرض','view-order',o.id)+'</td></tr>');
     return '<div class="page-heading"><div><h1>تقرير المبيعات بالفواتير</h1><p>تفاصيل المبيعات والمدفوع والمتبقي</p></div><button class="btn btn-primary" data-action="export-sales">تصدير CSV</button></div><div class="stats-grid three">'+stat('مبيعات اليوم',money(today.reduce((n,o)=>n+Number(o.total||0),0)),today.length+' فاتورة','↗')+stat('مبيعات الشهر',money(month.reduce((n,o)=>n+Number(o.total||0),0)),month.length+' فاتورة','▤')+stat('إجمالي المبيعات',money(total),orders.length+' فاتورة','▣')+'</div><section class="panel"><div class="panel-head"><div><h3>حسب وسيلة الدفع</h3></div></div>'+advTable(['طريقة الدفع','عدد الفواتير','المتحصل'],payments)+'</section><section class="panel"><div class="panel-head"><div><h3>تفاصيل الفواتير</h3></div></div>'+advTable(['رقم الفاتورة','التاريخ','النوع','الإجمالي','المدفوع','المتبقي','الدفع',''],rows)+'</section>';
+  }
+
+
+
+  function paymentTotals(){
+    const totals={},counts={};
+    state.data.orders.filter(o=>o.status!=='canceled').forEach(order=>{
+      const parts=Array.isArray(order.paymentBreakdown)&&order.paymentBreakdown.length?order.paymentBreakdown:[{method:order.payment||'unknown',amount:Number(order.paid===undefined?order.total:order.paid)}];
+      parts.forEach(part=>{const method=part.method||'unknown';totals[method]=(totals[method]||0)+Number(part.amount||0);counts[method]=(counts[method]||0)+1;});
+    });
+    return Object.keys(totals).map(method=>({method,amount:totals[method],count:counts[method]})).sort((a,b)=>b.amount-a.amount);
+  }
+  function renderPaymentsReport(){
+    const totals=paymentTotals(),collected=totals.reduce((n,x)=>n+x.amount,0);
+    const walletRows=[...state.data.walletTransactions].sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')).map(t=>'<tr><td>'+fmtDate(t.createdAt)+'</td><td>'+esc(state.data.wallets.find(w=>w.id===t.walletId)?.name||'—')+'</td><td>'+(t.kind==='deposit'?'إيداع':'سحب')+'</td><td>'+money(t.amount)+'</td><td>'+esc(t.reason||'—')+'</td></tr>');
+    return '<div class="page-heading"><div><h1>تقرير المدفوعات والتحصيل</h1><p>تفصيل كل وسيلة دفع بما فيها الدفعات المجزأة</p></div></div><div class="stats-grid three">'+stat('إجمالي المتحصل',money(collected),'الطلبات غير الملغاة','▣')+stat('عدد وسائل الدفع',totals.length,'طرق مسجلة في العمليات','▤')+stat('حركات الخزينة',state.data.walletTransactions.length,'إيداع وسحب','↗')+'</div><section class="panel"><div class="panel-head"><div><h3>التحصيل حسب وسيلة الدفع</h3></div></div>'+advTable(['وسيلة الدفع','عدد الدفعات','إجمالي المبلغ'],totals.map(x=>'<tr><td>'+esc(paymentName(x.method))+'</td><td>'+x.count+'</td><td>'+money(x.amount)+'</td></tr>'))+'</section><section class="panel"><div class="panel-head"><div><h3>حركات الخزينة والمحافظ</h3></div></div>'+advTable(['التاريخ','الخزينة','الحركة','المبلغ','السبب'],walletRows)+'</section>';
+  }
+  function renderRefundsReport(){
+    const list=[...state.data.returns].sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+    const total=list.reduce((n,x)=>n+Number(x.amount||0),0);
+    const cash=list.filter(x=>x.refundMethod==='cash').reduce((n,x)=>n+Number(x.amount||0),0);
+    const card=list.filter(x=>x.refundMethod==='card').reduce((n,x)=>n+Number(x.amount||0),0);
+    const wallet=list.filter(x=>x.refundMethod==='wallet').reduce((n,x)=>n+Number(x.amount||0),0);
+    const rows=list.map(r=>'<tr><td>'+esc(r.number)+'</td><td>'+esc(state.data.orders.find(o=>o.id===r.orderId)?.number||'—')+'</td><td>'+esc(r.itemName||'—')+'</td><td>'+r.quantity+'</td><td>'+money(r.amount)+'</td><td>'+esc(paymentName(r.refundMethod))+'</td><td>'+esc(r.reason||'—')+'</td><td>'+fmtDate(r.createdAt)+'</td></tr>');
+    return '<div class="page-heading"><div><h1>تقرير المرتجعات والاستردادات</h1><p>مبالغ الرد وطريقة الاسترداد والأصناف المرتجعة</p></div><button class="btn btn-primary" data-action="export-refunds">تصدير CSV</button></div><div class="stats-grid three">'+stat('إجمالي المرتجعات',money(total),list.length+' عملية','↩')+stat('رد نقدي',money(cash),'من الخزينة النقدية','▣')+stat('رد بطاقة ومحفظة',money(card+wallet),'وسائل إلكترونية','↗')+'</div><section class="panel"><div class="panel-head"><div><h3>تفاصيل عمليات المرتجع</h3></div></div>'+advTable(['رقم المرتجع','الفاتورة','الصنف','الكمية','المبلغ','طريقة الرد','السبب','التاريخ'],rows)+'</section>';
+  }
+  function exportRefundReport(){
+    const rows=[['رقم المرتجع','رقم الفاتورة','الصنف','الكمية','المبلغ','طريقة الرد','السبب','التاريخ'],...state.data.returns.map(r=>[r.number,state.data.orders.find(o=>o.id===r.orderId)?.number||'',r.itemName,r.quantity,r.amount,paymentName(r.refundMethod),r.reason,r.createdAt])];
+    const csv='\\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='sufra-refunds-report.csv';a.click();URL.revokeObjectURL(url);
   }
 
 
