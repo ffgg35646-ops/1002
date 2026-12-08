@@ -59,6 +59,7 @@ The POS tries to synchronize at startup, after a save, and every 60 seconds whil
 - If the owner changes the manager account while the client is offline, the owner's newer revision wins when the client reconnects. The client's older local manager credentials are replaced.
 - If the client has changed the password and synchronized it first, that becomes the current server version; the owner can still replace it afterward from the panel.
 - Disabling the primary manager remotely removes that manager's active local session after the update is received. Other employee accounts are not removed.
+- Any owner-side change to the primary manager account forces that manager to sign in again with the updated credentials. Cashier sessions are not affected.
 
 The server never stores a plain-text manager password. The owner panel sends the password over HTTPS; the server creates a random salt and a scrypt hash before storing the account update.
 
