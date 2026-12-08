@@ -19,6 +19,10 @@
 - [x] Printer discovery and invoice print settings for selected printer, copies, paper size, and optional silent printing.
 - [x] Staff records, attendance, payroll entries, and role records.
 - [x] Sales report, costing report, recoverable deleted records, and CSV export.
+- [x] Manager-only activity log for adding managers, manager password changes, product add/edit/delete, and order edit/cancel.
+- [x] Optional remote manager account synchronization using a separate HTTPS control service; POS retries in the background and continues working offline.
+- [x] Owner control panel and per-customer token issuance/rotation in `remote-control/`.
+- [ ] Remote control service is not hosted or configured yet; create a persistent HTTPS host and add one client token per customer before remote synchronization can run.
 
 ## Not yet verified
 
