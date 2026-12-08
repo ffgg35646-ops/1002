@@ -244,6 +244,9 @@ async function handleAdmin(req, res, route, collection) {
     const code = String(body.code || '').trim().slice(0, 80);
     const active = body.active !== false;
     if (!name || !code) return json(res, 400, { error: 'اسم المدير وكود الدخول مطلوبان' });
+    if (Number(client.managerStorageVersion || 0) !== 1) {
+      return json(res, 409, { error: 'يجب تشغيل نسخة الكاشير المحدّثة والاتصال بها أولاً لمزامنة حساب المدير الحقيقي.' });
+    }
     if (!client.manager) return json(res, 409, { error: 'شغّل برنامج الكاشير وضع ملف الربط أولًا حتى يسجل حساب المدير.' });
 
     const algorithm = managerAlgorithm(client.manager);
@@ -307,6 +310,9 @@ async function handleClientSync(req, res, collection) {
   if (!client) return json(res, 401, { error: 'Client token is invalid.' });
 
   const body = await readBody(req);
+  if (Number(body.managerStorageVersion) !== 1) {
+    return json(res, 426, { error: 'نسخة الكاشير قديمة؛ حدّث موصل المالك لاستخدام سجلات Staff قبل المزامنة.' });
+  }
   const parsedRevision = Number(body.managerRevision || 0);
   if (!Number.isSafeInteger(parsedRevision) || parsedRevision < 0) return json(res, 400, { error: 'Invalid manager revision.' });
   const localRevision = parsedRevision;
@@ -323,7 +329,23 @@ async function handleClientSync(req, res, collection) {
     if (log) await appendLog(collection, current.id, log);
   }
 
-  if (localRevision === Number(current.managerRevision || 0) && !sameManager(incomingManager, current.manager)) {
+  // First sync from the Staff-backed POS deliberately replaces any manager snapshot
+  // collected by the previous connector from the unrelated SQL users table.
+  // Once version 1 is registered, normal revision conflict handling applies.
+  if (Number(current.managerStorageVersion || 0) !== 1) {
+    const revision = Number(current.managerRevision || 0);
+    const migrated = await collection.updateOne(
+      { id: current.id, managerRevision: revision },
+      {
+        $set: { manager: incomingManager, managerStorageVersion: 1 },
+        $inc: { managerRevision: 1 }
+      }
+    );
+    current = await collection.findOne({ id: current.id });
+    if (migrated.modifiedCount !== 1 && Number(current.managerStorageVersion || 0) !== 1) {
+      return json(res, 409, { error: 'تعذرت تهيئة ربط المدير؛ أعد المحاولة.' });
+    }
+  } else if (localRevision === Number(current.managerRevision || 0) && !sameManager(incomingManager, current.manager)) {
     const revision = Number(current.managerRevision || 0);
     const update = await collection.updateOne(
       { id: current.id, managerRevision: revision },
@@ -332,10 +354,9 @@ async function handleClientSync(req, res, collection) {
         $inc: { managerRevision: 1 }
       }
     );
-    if (update.modifiedCount !== 1) {
-      current = await collection.findOne({ id: current.id });
-    } else {
-      current = await collection.findOne({ id: current.id });
+    current = await collection.findOne({ id: current.id });
+    if (update.modifiedCount !== 1 && !current) {
+      return json(res, 409, { error: 'تعذرت قراءة حالة المدير بعد المزامنة؛ أعد المحاولة.' });
     }
   }
 
@@ -348,6 +369,7 @@ async function handleClientSync(req, res, collection) {
   current = await collection.findOne({ id: current.id });
 
   return json(res, 200, {
+    managerStorageVersion: Number(current.managerStorageVersion || 0),
     managerRevision: current.managerRevision,
     manager: current.manager,
     acceptedLogIds: rawLogs.map(item => String(item && item.id || '')).filter(Boolean),
