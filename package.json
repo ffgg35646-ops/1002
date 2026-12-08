@@ -1,8 +1,8 @@
 {
   "name": "sufra-pos-independent",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "Offline-first restaurant POS for Windows with optional remote manager control",
+  "description": "Offline-first Master Cash restaurant POS with original interface and optional remote manager control",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
@@ -16,11 +16,24 @@
   "build": {
     "appId": "com.sufra.pos.independent",
     "productName": "Sufra POS",
-    "directories": { "output": "release" },
-    "files": ["electron/**/*", "web/**/*", "package.json"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "web/**/*",
+      "package.json"
+    ],
     "asar": true,
     "win": {
-      "target": [{ "target": "portable", "arch": ["x64"] }]
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "artifactName": "Sufra-POS-Independent-${version}-Windows-x64.${ext}"
   }
