@@ -46,3 +46,15 @@
 .printer-panel{margin:16px 0}
 .printer-panel .form-grid{max-width:760px}
 .printer-panel .backup-note{max-width:760px;line-height:1.9}
+
+
+/* Captain account and management screens */
+.captain-tabs{display:flex;gap:8px;margin:0 0 14px}
+.captain-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.captain-detail-head{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:0 0 14px}
+.captain-detail-head>div,.captain-print-meta{background:#f7f9fc;border:1px solid #e7edf4;border-radius:9px;padding:10px}
+.captain-detail-head span,.captain-detail-head b{display:block}
+.captain-detail-head span{font-size:9px;color:#8492a7}
+.captain-detail-head b{font-size:11px;color:#2c3e58;margin-top:4px}
+.captain-print-meta{margin-top:12px;font-size:10px;color:#77879d}
+@media(max-width:600px){.captain-filters{grid-template-columns:1fr}.captain-tabs{flex-wrap:wrap}}
