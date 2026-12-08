@@ -1,0 +1,62 @@
+name: Build recovered Sufra POS Windows x64
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch containing build-input/Sufra-POS-Complete-No-License-No-WhatsApp-Source.zip"
+        required: true
+        default: "build/matched-win7"
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout source branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+      - name: Set up Node.js build environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Extract recovered source archive
+        shell: pwsh
+        run: |
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "build-input/Sufra-POS-Complete-No-License-No-WhatsApp-Source.zip"
+          if (-not (Test-Path $zipPath)) { throw "Source ZIP was not found at build-input/$([IO.Path]::GetFileName($zipPath))" }
+          $dest = Join-Path $env:RUNNER_TEMP "sufra-pos-source"
+          if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+          Expand-Archive -LiteralPath $zipPath -DestinationPath $dest -Force
+          $project = Join-Path $dest "Sufra-POS-Matched"
+          if (-not (Test-Path (Join-Path $project "package.json"))) { throw "The archive does not contain Sufra-POS-Matched/package.json" }
+          "SUFRA_PROJECT=$project" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          Set-Location $env:SUFRA_PROJECT
+          npm install --no-audit --no-fund
+      - name: Verify recovered source
+        shell: pwsh
+        run: |
+          Set-Location $env:SUFRA_PROJECT
+          npm run check
+      - name: Rebuild SQLite for Electron 22 x64
+        shell: pwsh
+        run: |
+          Set-Location $env:SUFRA_PROJECT
+          npm run rebuild:native
+      - name: Build Windows x64 portable EXE
+        shell: pwsh
+        run: |
+          Set-Location $env:SUFRA_PROJECT
+          npx electron-builder --win portable --x64 --publish never
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sufra-POS-Matched-No-License-Windows-x64
+          path: ${{ runner.temp }}/sufra-pos-source/Sufra-POS-Matched/release/Sufra-POS-Matched-No-License-*.exe
+          if-no-files-found: error
+          retention-days: 30
