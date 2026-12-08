@@ -60,7 +60,7 @@ async function loadClients(){
   try{
     const result=await api('/api/admin/clients');
     $('connection').textContent='تم الاتصال — '+result.clients.length+' عميل';
-    $('clients').innerHTML=result.clients.length?result.clients.map(c=>'<tr><td><b>'+esc(c.name)+'</b></td><td>'+esc(c.managerName||'لم تتم المزامنة')+'</td><td>'+esc(c.managerCode||'—')+'</td><td>'+(c.managerActive===false?'<span style="color:#b32929">موقوف</span>':c.managerActive===true?'<span style="color:#16834a">نشط</span>':'—')+'</td><td>'+esc(c.lastSeen?new Date(c.lastSeen).toLocaleString('ar-EG'):'لم يتصل بعد')+'</td><td>'+c.logCount+'</td><td class="actions"><button class="secondary" onclick="editManager(\''+c.id+'\')">تعديل المدير</button><button class="secondary" onclick="viewLogs(\''+c.id+'\',\''+esc(c.name).replace(/'/g,'&#39;')+'\')">السجل</button><button class="danger" onclick="showConfig(\''+c.id+'\')">ملف الربط</button></td></tr>').join(''):'<tr><td colspan="7" class="muted">لا يوجد عملاء حتى الآن.</td></tr>';
+    $('clients').innerHTML=result.clients.length?result.clients.map(c=>'<tr><td><b>'+esc(c.name)+'</b></td><td>'+esc(c.managerName||'لم تتم المزامنة')+'</td><td>'+esc(c.managerCode||'—')+'</td><td>'+(c.managerActive===false?'<span style="color:#b32929">موقوف</span>':c.managerActive===true?'<span style="color:#16834a">نشط</span>':'—')+'</td><td>'+esc(c.lastSeen?new Date(c.lastSeen).toLocaleString('ar-EG'):'لم يتصل بعد')+'</td><td>'+c.logCount+'</td><td class="actions"><button class="secondary" onclick="editManager(\''+c.id+'\')">تعديل المدير</button><button class="secondary" onclick="viewLogs(\''+c.id+'\')"">السجل</button><button class="danger" onclick="showConfig(\''+c.id+'\')">ملف الربط</button></td></tr>').join(''):'<tr><td colspan="7" class="muted">لا يوجد عملاء حتى الآن.</td></tr>';
   }catch(error){$('connection').textContent='تعذر الاتصال';show(error.message,true);}
 }
 $('loadBtn').onclick=loadClients;
@@ -81,9 +81,9 @@ window.editManager=async id=>{
   try{await api('/api/admin/clients/'+id+'/manager','PUT',{name:current,code,password,active});show('تم حفظ بيانات المدير. ستصل للبرنامج عند اتصاله بالإنترنت.');await loadClients();}
   catch(error){show(error.message,true);}
 };
-window.viewLogs=async(id,name)=>{
+window.viewLogs=async(id)=>{
   try{
-    selectedClient=id;$('logClientName').textContent=name;
+    selectedClient=id;$('logClientName').textContent=id;
     const result=await api('/api/admin/clients/'+id+'/logs');
     $('logs').innerHTML=result.logs.length?result.logs.map(x=>'<tr><td>'+esc(new Date(x.createdAt).toLocaleString('ar-EG'))+'</td><td>'+esc(x.actor)+'</td><td>'+esc(x.label)+'</td><td>'+esc(x.source==='control'?'لوحة المالك':'جهاز العميل')+'</td></tr>').join(''):'<tr><td colspan="4" class="muted">لا توجد تغييرات مسجلة لهذا العميل.</td></tr>';
   }catch(error){show(error.message,true);}
