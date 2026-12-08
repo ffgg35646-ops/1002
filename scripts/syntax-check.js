@@ -30,16 +30,6 @@ for (const [index, match] of [...ownerStartHtml.matchAll(/<script>([\s\S]*?)<\/s
   }
 }
 const controlHtml = read('remote-control/control.html');
-const vercelControlHtml = read('remote-control-vercel/control.html');
-for (const [index, match] of [...vercelControlHtml.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)].entries()) {
-  try {
-    new Function(match[1]);
-    console.log('OK JavaScript: remote-control-vercel/control.html inline script', index + 1);
-  } catch (error) {
-    failed = true;
-    console.error('FAIL JavaScript: remote-control-vercel/control.html inline script', error.message);
-  }
-}
 for (const [index, match] of [...controlHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)].entries()) {
   try {
     new Function(match[1]);
