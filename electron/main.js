@@ -303,6 +303,31 @@ function canManageMobile(user) {
   return !!user && (user.isManager || (user.permissions || []).includes('all') || (user.permissions || []).includes('settings'));
 }
 
+
+const backupMagic = Buffer.from('RPOSBK1');
+function encryptBackupBytes(plain, password) {
+  const pass = String(password || '');
+  if (pass.length < 12 || pass.length > 128) throw new Error('كلمة مرور النسخة يجب أن تكون من 12 إلى 128 حرفًا');
+  const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
+  const key = crypto.pbkdf2Sync(pass, salt, 310000, 32, 'sha256');
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plain), cipher.final()]);
+  return Buffer.concat([backupMagic, salt, iv, cipher.getAuthTag(), encrypted]);
+}
+function decryptBackupBytes(file, password) {
+  const headerLength = backupMagic.length + 16 + 12 + 16;
+  if (file.length <= headerLength || !file.subarray(0, backupMagic.length).equals(backupMagic)) throw new Error('صيغة النسخة غير معروفة أو الملف تالف');
+  const pass = String(password || '');
+  if (pass.length < 12 || pass.length > 128) throw new Error('كلمة مرور النسخة يجب أن تكون من 12 إلى 128 حرفًا');
+  const saltStart = backupMagic.length, ivStart = saltStart + 16, tagStart = ivStart + 12;
+  const key = crypto.pbkdf2Sync(pass, file.subarray(saltStart, ivStart), 310000, 32, 'sha256');
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, file.subarray(ivStart, tagStart));
+    decipher.setAuthTag(file.subarray(tagStart, headerLength));
+    return Buffer.concat([decipher.update(file.subarray(headerLength)), decipher.final()]);
+  } catch (_) { throw new Error('كلمة مرور النسخة غير صحيحة أو الملف تم تعديله'); }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1480, height: 940, minWidth: 1080, minHeight: 700,
@@ -418,32 +443,44 @@ ipcMain.handle('data:save', (event, data) => {
   }
   return writeData(data);
 });
-ipcMain.handle('backup:create', event => {
-  if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً');
-  const data = readData();
+ipcMain.handle('backup:create', async (event, password) => {
+  if (!canManageMobile(sessionUser(event))) throw new Error('النسخ الاحتياطي للمدير أو من لديه صلاحية الإعدادات');
+  ensurePathOnly(); fs.mkdirSync(backupDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const target = path.join(backupDir, 'sufra-backup-' + stamp + '.json');
-  fs.copyFileSync(dataFile, target);
-  return { ok: true, path: target, name: path.basename(target) };
+  const result = await dialog.showSaveDialog(mainWindow, { title: 'حفظ نسخة سفرة المشفرة', defaultPath: path.join(backupDir, 'restaurant-pos-' + stamp + '.posbak'), filters: [{ name: 'نسخة سفرة المشفرة', extensions: ['posbak'] }] });
+  if (result.canceled || !result.filePath) return { canceled: true };
+  const bytes = encryptBackupBytes(fs.readFileSync(dataFile), password);
+  fs.writeFileSync(result.filePath, bytes);
+  return { ok: true, path: result.filePath, name: path.basename(result.filePath) };
 });
 ipcMain.handle('backup:list', event => {
-  if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً');
+  if (!canManageMobile(sessionUser(event))) throw new Error('قائمة النسخ الاحتياطية للمدير أو من لديه صلاحية الإعدادات');
   ensureStorage();
-  return fs.readdirSync(backupDir).filter(n => n.endsWith('.json')).sort().reverse().map(name => ({ name, path: path.join(backupDir, name), size: fs.statSync(path.join(backupDir, name)).size }));
+  return fs.readdirSync(backupDir).filter(n => n.endsWith('.posbak') || n.endsWith('.json')).sort().reverse().map(name => ({ name, path: path.join(backupDir, name), size: fs.statSync(path.join(backupDir, name)).size }));
 });
-ipcMain.handle('backup:restore', async event => {
-  if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً');
-  const result = await dialog.showOpenDialog(mainWindow, { title: 'استعادة نسخة احتياطية', properties: ['openFile'], filters: [{ name: 'نسخة Sufra', extensions: ['json'] }] });
+ipcMain.handle('backup:restore', async (event, password) => {
+  if (!canManageMobile(sessionUser(event))) throw new Error('استعادة النسخ الاحتياطية للمدير أو من لديه صلاحية الإعدادات');
+  const result = await dialog.showOpenDialog(mainWindow, { title: 'استعادة نسخة احتياطية', properties: ['openFile'], filters: [{ name: 'نسخة سفرة', extensions: ['posbak','json'] }] });
   if (result.canceled || !result.filePaths[0]) return { canceled: true };
-  const parsed = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8'));
+  const sourcePath=result.filePaths[0], fileBytes=fs.readFileSync(sourcePath);
+  const isEncrypted=fileBytes.subarray(0,backupMagic.length).equals(backupMagic);
+  const plainBytes=isEncrypted?decryptBackupBytes(fileBytes,password):fileBytes;
+  const parsed=JSON.parse(plainBytes.toString('utf8'));
   if (!parsed || !Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) throw new Error('ملف النسخة الاحتياطية غير صالح');
-  writeData(parsed);
-  return { ok: true };
+  ensurePathOnly(); fs.mkdirSync(backupDir,{recursive:true});
+  const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+  const safetyPath=path.join(backupDir,'before-restore-'+stamp+(isEncrypted?'.posbak':'.json'));
+  const currentBytes=fs.readFileSync(dataFile);
+  if(isEncrypted)fs.writeFileSync(safetyPath,encryptBackupBytes(currentBytes,password));
+  else fs.writeFileSync(safetyPath,currentBytes);
+  try { writeData(parsed); }
+  catch(error) { fs.writeFileSync(dataFile,currentBytes); throw error; }
+  return { ok: true, safetyCopy: path.basename(safetyPath) };
 });
 ipcMain.handle('app:show-data-folder', event => {
-  if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً'); ensureStorage(); shell.openPath(path.dirname(dataFile)); return { ok: true }; });
+  if (!canManageMobile(sessionUser(event))) throw new Error('فتح مجلد البيانات للمدير أو من لديه صلاحية الإعدادات'); ensureStorage(); shell.openPath(path.dirname(dataFile)); return { ok: true }; });
 ipcMain.handle('printers:list', async event => {
-  if (!sessionUser(event)) throw new Error('سجّل الدخول أولاً');
+  if (!canManageMobile(sessionUser(event))) throw new Error('إدارة الطابعات للمدير أو من لديه صلاحية الإعدادات');
   if (!mainWindow) return [];
   const printers = await mainWindow.webContents.getPrintersAsync();
   return printers.map(printer => ({ name: printer.name, displayName: printer.displayName || printer.name, isDefault: !!printer.isDefault, status: printer.status }));
