@@ -36,5 +36,12 @@
       ]
     },
     "artifactName": "Sufra-POS-Independent-${version}-Windows-x64.${ext}"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "3.0.3",
+    "mongodb": "6.17.0"
   }
 }

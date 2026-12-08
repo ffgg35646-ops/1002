@@ -5,7 +5,7 @@ This project is the serverless hosting adapter for Sufra POS remote manager cont
 ## Vercel project settings
 
 - Repository: `ffgg35646-ops/1002`
-- Root Directory: `remote-control-vercel`
+- Root Directory: `.` (repository root; root `api/index.js`, `control.html` and `vercel.json` expose the service on the existing project URL)
 - Framework Preset: Other
 - Node.js runtime: 20.x or newer
 - Production branch: `main`
@@ -31,4 +31,4 @@ Do not commit environment variables or customer tokens to Git.
 - `GET /api/admin/clients/:id/logs`: read allowed activity logs (owner key required).
 - `POST /api/client/sync`: POS client sync (unique Bearer token required).
 
-The API stores only manager credentials (salted scrypt hash, never a plaintext password), client token hashes, and the allow-listed manager activity log. Sales, products, orders, customers, stock, and payments are not stored here.
+The API stores only manager credentials (bcrypt for the newer SQLite POS and scrypt for the earlier JSON POS; never a plaintext password), client token hashes, a manager revision, and the allow-listed manager activity log. Sales, products, orders, customers, stock, and payments are not stored here.
