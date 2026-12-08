@@ -4,7 +4,7 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
-const files = ['electron/main.js', 'electron/preload.js', 'web/app.js', 'remote-control/server.js', 'remote-control/owner-main.js', 'remote-control/owner-preload.js'];
+const files = ['electron/main.js', 'electron/preload.js', 'web/app.js', 'remote-control/server.js', 'remote-control/owner-main.js', 'remote-control/owner-preload.js', 'remote-control-vercel/api/index.js'];
 let failed = false;
 
 for (const relative of files) {
@@ -30,6 +30,16 @@ for (const [index, match] of [...ownerStartHtml.matchAll(/<script>([\s\S]*?)<\/s
   }
 }
 const controlHtml = read('remote-control/control.html');
+const vercelControlHtml = read('remote-control-vercel/control.html');
+for (const [index, match] of [...vercelControlHtml.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)].entries()) {
+  try {
+    new Function(match[1]);
+    console.log('OK JavaScript: remote-control-vercel/control.html inline script', index + 1);
+  } catch (error) {
+    failed = true;
+    console.error('FAIL JavaScript: remote-control-vercel/control.html inline script', error.message);
+  }
+}
 for (const [index, match] of [...controlHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)].entries()) {
   try {
     new Function(match[1]);
