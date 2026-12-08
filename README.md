@@ -1,22 +1,29 @@
-# Sufra POS — Independent Edition
+# Sufra POS — Independent Full-Workflow Edition
 
-A fresh, offline-first restaurant POS desktop application. This is an independent implementation; it does not patch, unlock, or remove protections from any previous commercial build.
+An independent offline-first restaurant POS desktop application for Windows. It is a separate implementation, not a patch or unlock of a previous commercial executable.
 
-## What is included
+## Included workflows
 
-- Opens directly into the manager dashboard.
-- No product activation, machine code, license server, WhatsApp, or internet dependency.
-- Point of sale for takeaway and dine-in orders.
-- Kitchen order queue with preparation, ready, and served states.
-- Tables, menu categories, products, prices, and stock counts.
-- Reservations and customer records.
-- Expenses, staff records, daily/monthly sales summaries, and CSV export.
-- Printable receipts.
-- Local JSON data store and manual backup/restore.
+- POS for takeaway, dine-in, and delivery orders.
+- Kitchen queue and order-state flow.
+- Product catalog, categories, combos, tables, halls, and reservations.
+- Product stock, recipe-based raw-material stock, purchases, suppliers, and costing.
+- Cashier discounts by code, custom payment methods, wallets, shifts, and cash reconciliation.
+- Customer credit invoices, account collection, supplier balances, and supplier settlement.
+- Delivery orders, courier assignment, and delivery tracking.
+- Invoice viewing, printing, editing of notes/discount/delivery details, and partial returns.
+- Expenses, staff records, attendance, payroll, roles, and permissions records.
+- Sales reports, payment summaries, CSV export, recoverable deleted records, and local backups.
 
-## Build a Windows portable executable
+## Offline and independent operation
 
-Requires Windows 10/11 x64, Node.js 20, npm, and internet access for the first dependency installation.
+- Starts directly in the application; no activation page, machine code, license server, WhatsApp service, or internet connection is required at runtime.
+- Data is stored locally in a JSON file, with backup and restore from Settings.
+- The initial data file contains sample menu records and a local manager account.
+
+## Windows build
+
+Requires Windows x64, Node.js 20 or later, and npm. Run:
 
 ```powershell
 npm install --no-audit --no-fund
@@ -24,14 +31,12 @@ npm run check
 npm run dist:win
 ```
 
-The portable executable is written to `release/`. The GitHub Actions workflow builds it automatically after a push to `main` and uploads it as a workflow artifact.
+The portable executable is generated under `release/`. GitHub Actions also builds the Windows x64 portable package after a push to `main`, then uploads it as an artifact.
 
 ## Data location
 
-When started from the portable executable, application data is saved in `Sufra POS Data` beside the executable. When run in development, data is saved in the user's Documents folder under `Sufra POS Data`.
+When launched from the portable executable, data is saved in `Sufra POS Data` beside the executable. During development, it is saved under the current user's Documents folder.
 
-## Important
+## Known scope differences
 
-- This independent edition uses a local JSON data file rather than SQLite. Backups are provided from inside Settings.
-- This package is source code, not a prebuilt Windows executable. The Windows build must complete in GitHub Actions or on a connected Windows build PC.
-- Windows 7 is not the current build target. This workflow targets Windows 10/11 x64.
+This implementation is independent and does not reuse or unlock the previous program's protected executable. Its storage engine is local JSON rather than SQLite. The listed workflows have been implemented in this edition, but full screen-by-screen parity, hardware/printer combinations, and end-to-end acceptance on the target Windows machine still require testing.
